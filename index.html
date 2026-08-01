@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Workout Log</title>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<style>
+  :root{
+    --bg:#0d0f0e;
+    --card:#161918;
+    --card2:#1e2220;
+    --line:#262b29;
+    --green:#22c55e;
+    --green-dim:#16331f;
+    --text:#f4f6f5;
+    --muted:#7d8580;
+    --chip:#0a0c0b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;}
+  body{max-width:520px;margin:0 auto;padding:0 0 110px;min-height:100vh;}
+
+  header{padding:18px 18px 6px;position:sticky;top:0;background:linear-gradient(var(--bg) 80%,transparent);z-index:20;}
+  .plan{font-size:22px;font-weight:800;letter-spacing:-.5px;}
+  .date{font-size:13px;color:var(--muted);margin-top:2px;}
+
+  .tabs{display:flex;gap:8px;overflow-x:auto;padding:12px 18px 6px;scrollbar-width:none;position:sticky;top:64px;background:var(--bg);z-index:19;}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:0 0 auto;padding:9px 16px;border-radius:999px;background:var(--card);color:var(--muted);
+    font-size:14px;font-weight:700;border:1px solid transparent;white-space:nowrap;cursor:pointer;}
+  .tab.active{background:var(--green);color:#06210f;}
+
+  .summary{margin:10px 18px 4px;display:flex;gap:10px;}
+  .stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;}
+  .stat .n{font-size:20px;font-weight:800;line-height:1;}
+  .stat .l{font-size:11px;color:var(--muted);margin-top:5px;text-transform:uppercase;letter-spacing:.6px;}
+
+  .ex{margin:14px 18px;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;}
+  .ex-head{display:flex;align-items:center;gap:12px;padding:14px 16px;}
+  .exthumb{width:50px;height:50px;border-radius:12px;background:#fff;flex:0 0 auto;display:flex;align-items:center;justify-content:center;}
+  .exthumb svg{width:38px;height:38px;color:#0d0f0e;}
+  .ex-title{flex:1;min-width:0;}
+  .ex-name{font-size:16px;font-weight:800;line-height:1.2;}
+  .ex-muscle{font-size:12px;color:var(--muted);margin-top:3px;}
+  .howto{display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:var(--green);text-decoration:none;}
+  .howto:active{opacity:.6;}
+  .ex-vol{font-size:12px;color:var(--green);font-weight:700;white-space:nowrap;}
+  .ex-del{color:var(--muted);font-size:18px;padding:4px 6px;cursor:pointer;}
+
+  .sets{background:var(--chip);border-top:1px solid var(--line);padding:6px 10px 10px;}
+  .setrow{display:flex;align-items:center;gap:8px;padding:7px 4px;}
+  .setrow.done .lbl{color:var(--green);}
+  .snum{width:26px;height:26px;border-radius:50%;background:var(--card2);color:var(--muted);
+    display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:0 0 auto;}
+  .glabel{display:flex;flex-direction:column;align-items:center;gap:3px;width:62px;flex:0 0 auto;}
+  .glabel svg{width:36px;height:20px;color:var(--muted);}
+  .gname{font-size:10.5px;font-weight:700;color:var(--muted);letter-spacing:.2px;}
+  .setrow.done .glabel svg,.setrow.done .gname{color:var(--green);}
+  .setrow.done .snum{background:var(--green);color:#06210f;}
+  .field{display:flex;align-items:center;gap:5px;background:var(--card2);border-radius:10px;padding:0 4px;}
+  .field input{width:46px;border:0;background:transparent;color:var(--text);font-size:17px;font-weight:800;
+    text-align:center;padding:9px 0;outline:none;-moz-appearance:textfield;}
+  .field input::-webkit-outer-spin-button,.field input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .field .u{font-size:12px;color:var(--muted);padding-right:5px;}
+  .gap{flex:1}
+  .tick{width:34px;height:34px;border-radius:10px;border:2px solid var(--line);flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;background:transparent;color:transparent;font-size:18px;}
+  .setrow.done .tick{background:var(--green);border-color:var(--green);color:#06210f;}
+  .srm{color:var(--muted);font-size:16px;padding:0 4px;cursor:pointer;}
+
+  .addset{margin:4px 6px 2px;padding:9px;text-align:center;border-radius:10px;border:1px dashed var(--line);
+    color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;}
+  .addex{margin:6px 18px 0;padding:14px;text-align:center;border-radius:14px;border:1px dashed var(--line);
+    color:var(--muted);font-size:14px;font-weight:700;cursor:pointer;}
+
+  .bar{position:fixed;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;padding:12px 18px calc(12px + env(safe-area-inset-bottom));
+    background:linear-gradient(transparent,var(--bg) 30%);display:flex;gap:10px;z-index:30;}
+  .btn{flex:1;padding:16px;border-radius:999px;border:0;font-size:15px;font-weight:800;cursor:pointer;}
+  .btn-main{background:var(--green);color:#06210f;}
+  .btn-ghost{background:var(--card);color:var(--text);border:1px solid var(--line);flex:0 0 auto;padding:16px 22px;}
+
+  .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--green);
+    color:#06210f;font-weight:800;padding:12px 20px;border-radius:999px;opacity:0;transition:.25s;z-index:70;pointer-events:none;font-size:14px;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:50;display:none;align-items:flex-end;}
+  .modal.show{display:flex;}
+  .sheet{background:var(--card);width:100%;max-width:520px;margin:0 auto;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto;}
+  .sheet h3{font-size:18px;font-weight:800;margin-bottom:4px;}
+  .sheet p{font-size:13px;color:var(--muted);margin-bottom:12px;}
+  textarea{width:100%;height:180px;background:var(--chip);border:1px solid var(--line);border-radius:12px;
+    color:var(--text);font-family:ui-monospace,Menlo,monospace;font-size:12px;padding:12px;resize:none;}
+  .row2{display:flex;gap:10px;margin-top:12px;}
+  .empty{color:var(--muted);text-align:center;padding:40px 20px;font-size:14px;}
+  .loading{color:var(--muted);text-align:center;padding:60px 20px;}
+
+  /* stats */
+  .vtoggle{display:flex;gap:8px;margin:10px 18px 0;}
+  .vbtn{flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+    color:var(--muted);font-weight:800;font-size:14px;cursor:pointer;}
+  .vbtn.on{background:var(--green);color:#06210f;border-color:var(--green);}
+  #statsView{padding:0 18px 110px;}
+  .demo-row{margin:14px 0 4px;text-align:center;}
+  .demo-btn{padding:9px 16px;border-radius:999px;border:1px dashed var(--line);background:transparent;
+    color:var(--muted);font-weight:700;font-size:12px;cursor:pointer;}
+  .demo-btn.on{border-style:solid;border-color:var(--green);color:var(--green);}
+  .scards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+  .scard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;}
+  .scard .sn{font-size:19px;font-weight:800;line-height:1.1;}
+  .scard .sl{font-size:11px;color:var(--muted);margin-top:5px;text-transform:uppercase;letter-spacing:.5px;}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:14px;}
+  .panel-h{font-size:13px;font-weight:800;color:var(--text);margin-bottom:10px;}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;justify-content:center;}
+  .lg{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);font-weight:700;}
+  .lg i{width:10px;height:10px;border-radius:50%;display:inline-block;}
+  .muted{color:var(--muted);font-size:13px;line-height:1.5;}
+  .reco-big{font-size:22px;font-weight:800;margin-bottom:4px;}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;}
+  .cal-wd{text-align:center;font-size:10px;color:var(--muted);font-weight:700;padding-bottom:2px;}
+  .cal-d{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:12px;
+    color:var(--muted);border-radius:50%;background:transparent;}
+  .cal-on{background:var(--green);color:#06210f;font-weight:800;}
+  .cal-today{outline:2px solid var(--green);outline-offset:-2px;}
+
+  .mbar{display:flex;align-items:center;gap:10px;margin:8px 0;}
+  .mbar-l{width:66px;font-size:12px;font-weight:700;flex:0 0 auto;}
+  .mbar-t{flex:1;height:9px;background:var(--chip);border-radius:6px;overflow:hidden;}
+  .mbar-f{height:100%;border-radius:6px;transition:width .3s;}
+  .mbar-v{width:36px;text-align:right;font-size:11px;color:var(--muted);font-weight:700;}
+  .ybars{display:flex;align-items:flex-end;gap:6px;height:120px;}
+  .yb{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;}
+  .yb-t{flex:1;width:100%;display:flex;align-items:flex-end;}
+  .yb-f{width:100%;background:var(--green);border-radius:4px 4px 0 0;min-height:2px;}
+  .yb-l{font-size:10px;color:var(--muted);margin-top:4px;font-weight:700;}
+  .srow{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line);}
+  .srow:first-child{border-top:0;}
+  .sd{font-size:13px;font-weight:700;}
+  .sc{font-size:12px;color:var(--green);font-weight:700;white-space:nowrap;}
+
+  .fullvid{display:block;margin:14px 18px 0;padding:14px;border-radius:14px;background:var(--green-dim);border:1px solid var(--green);color:var(--green);font-weight:800;font-size:14px;text-align:center;text-decoration:none;}
+  .fullvid:active{opacity:.7;}
+  .datepick{flex:0 0 auto;width:124px;padding:14px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:13px;font-weight:700;font-family:inherit;}
+  .date.backdate{display:inline-block;margin-top:4px;background:rgba(245,158,11,.16);color:#f59e0b;font-weight:800;padding:2px 10px;border-radius:999px;}
+
+  /* gold saved set state */
+  .setrow.saved .snum{background:#fbbf24;color:#3a2c00;}
+  .setrow.saved .tick{background:#fbbf24;border-color:#fbbf24;color:#3a2c00;}
+  .setrow.saved .glabel svg,.setrow.saved .gname{color:#fbbf24;}
+  /* custom date picker */
+  .datepick{flex:0 0 auto;min-width:96px;padding:16px 14px;border-radius:999px;border:1px solid var(--line);
+    background:var(--card);color:var(--text);font-size:14px;font-weight:800;font-family:inherit;cursor:pointer;}
+  .datepop{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:60;display:none;align-items:center;justify-content:center;padding:24px;}
+  .datepop.show{display:flex;}
+  .dp-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;width:100%;max-width:360px;}
+  .dp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+  .dp-title{font-size:16px;font-weight:800;}
+  .dp-nav{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--chip);
+    color:var(--text);font-size:20px;font-weight:800;cursor:pointer;line-height:1;}
+  .dp-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;}
+  .dp-wd{text-align:center;font-size:10px;color:var(--muted);font-weight:700;padding-bottom:2px;}
+  .dp-d{aspect-ratio:1;border:0;background:transparent;color:var(--text);font-size:14px;font-weight:700;
+    border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;position:relative;}
+  .dp-d.dp-log{background:var(--green);color:#06210f;font-weight:800;}
+  .dp-d.dp-today{outline:2px solid var(--muted);outline-offset:-2px;}
+  .dp-d.dp-sel{outline:2px solid #fbbf24;outline-offset:-2px;}
+  .dp-foot{margin-top:14px;text-align:center;}
+  .dp-today-btn{padding:11px 18px;border-radius:999px;border:0;background:var(--green);color:#06210f;font-weight:800;font-size:14px;cursor:pointer;}
+  .srow{cursor:pointer;}
+
+  .persist{margin:8px 18px 0;padding:9px 12px;border-radius:10px;font-size:11.5px;font-weight:700;line-height:1.4;}
+  .persist.ok{background:rgba(34,197,94,.10);color:#7d8580;}
+  .persist.warn{background:rgba(245,158,11,.16);color:#f59e0b;}
+  .seg{opacity:.55;} .seg.on{opacity:1;border-color:var(--green);color:var(--green);}
+  .persist.syncing{background:rgba(125,133,128,.15);color:var(--muted);}
+  #driveStatus{cursor:pointer;}
+</style>
+</head>
+<body>
+<header>
+  <div class="plan">My Workout Plan</div>
+  <div class="date" id="todayLbl"></div>
+</header>
+<div id="persist" class="persist ok"></div>
+<div id="driveStatus" class="persist syncing">&#x2601;&#xFE0F; Loading&#x2026;</div>
+<div class="vtoggle">
+  <button class="vbtn on" id="tabLog">&#x1F3CB; Workout</button>
+  <button class="vbtn" id="tabStats">&#x1F4CA; Stats</button>
+</div>
+<div class="tabs" id="tabs"></div>
+<div class="summary">
+  <div class="stat"><div class="n" id="statSets">0</div><div class="l">Sets done</div></div>
+  <div class="stat"><div class="n" id="statVol">0</div><div class="l">Volume (kg)</div></div>
+</div>
+<div id="content"><div class="loading">Loading your log&hellip;</div></div>
+<div class="addex" id="addEx">+ Add exercise</div>
+
+
+<div id="statsView" style="display:none;">
+  <div class="demo-row"><button id="demoBtn" class="demo-btn">Preview with sample data</button></div>
+  <div class="scards" id="scards"></div>
+  <div class="panel">
+    <div class="panel-h">Muscle map &middot; when each area was last worked</div>
+    <div id="bodyWrap"></div>
+    <div class="legend">
+      <span class="lg"><i style="background:#22c55e"></i>fresh (&le;2d)</span>
+      <span class="lg"><i style="background:#84cc16"></i>ok (3&ndash;5d)</span>
+      <span class="lg"><i style="background:#f59e0b"></i>stale (6&ndash;9d)</span>
+      <span class="lg"><i style="background:#ef4444"></i>neglected (10d+)</span>
+      <span class="lg"><i style="background:#4b5563"></i>never</span>
+    </div>
+  </div>
+  <div class="panel"><div class="panel-h">Muscle focus &middot; share of your logged sets</div><div id="muscleBars"></div></div>
+  <div class="panel"><div class="panel-h">This year</div><div id="yearChart"></div></div>
+  <div class="panel"><div class="panel-h">Train next</div><div id="reco"></div></div>
+  <div class="panel"><div class="panel-h" id="calMonth"></div><div id="cal"></div></div>
+  <div class="panel"><div class="panel-h">Recent sessions</div><div id="sessionList"></div></div>
+</div>
+
+<div id="datePop" class="datepop"><div class="dp-card"><div id="datePopInner"></div></div></div>
+<div class="bar">
+  <button id="datePickBtn" class="datepick">Today</button>
+  <button class="btn btn-main" id="saveBtn">Save</button>
+  <button class="btn btn-ghost" id="exportBtn">Export</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="modal">
+  <div class="sheet">
+    <h3>Export &amp; Backup</h3>
+    <p><b>CSV</b> is for your spreadsheet. <b>Full backup</b> is a complete copy of everything &mdash; routines, history and ticks &mdash; your safety net if this device forgets your data.</p>
+    <div class="row2">
+      <button class="btn btn-ghost seg on" id="segCsv">CSV</button>
+      <button class="btn btn-ghost seg" id="segBackup">Full backup</button>
+    </div>
+    <textarea id="csvBox" readonly></textarea>
+    <div class="row2">
+      <button class="btn btn-main" id="copyBtn">Copy</button>
+      <button class="btn btn-ghost" id="dlBtn">Download</button>
+    </div>
+    <div class="row2"><button class="btn btn-ghost" id="driveSyncNowBtn">&#x2601;&#xFE0F; Sync to Google Drive now</button></div>
+    <div id="driveStatusModal" class="muted" style="margin-top:8px;text-align:center"></div>
+    <h3 style="margin-top:18px">Restore</h3>
+    <p>Paste a full backup here to bring everything back &mdash; works even on a fresh device.</p>
+    <textarea id="restoreBox" placeholder="Paste your backup here"></textarea>
+    <div class="row2">
+      <button class="btn btn-main" id="restoreBtn">Restore</button>
+      <button class="btn btn-ghost" id="closeBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== Google Drive sync =====
+const CLIENT_ID = '738127732310-3omla884e0b5qnd13cbuv2iqdac6id76.apps.googleusercontent.com';
+const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file';
+const DRIVE_FILE_NAME = 'gym-dashboard-backup.json';
+
+let accessToken = null;
+let driveFileId = null;
+let tokenClient = null;
+let driveSyncing = false;
+
+function setDriveStatus(mode, msg){
+  const el=document.getElementById("driveStatus");
+  if(el){ el.className="persist "+mode; el.innerHTML=msg; }
+  const m=document.getElementById("driveStatusModal");
+  if(m){ m.textContent=msg.replace(/<[^>]+>/g,''); m.style.color=mode==="warn"?"#f59e0b":(mode==="syncing"?"#7d8580":"#22c55e"); }
+}
+
+function initGoogleAuth(){
+  if(typeof google==='undefined'||!google.accounts){ setTimeout(initGoogleAuth,300); return; }
+  tokenClient=google.accounts.oauth2.initTokenClient({
+    client_id:CLIENT_ID,
+    scope:DRIVE_SCOPES,
+    callback:async(response)=>{
+      if(response.error){
+        setDriveStatus("warn","&#x2601;&#xFE0F; Sign-in failed &mdash; tap to try again");
+        return;
+      }
+      accessToken=response.access_token;
+      driveFileId=null;
+      await driveCheckAndMaybeRestore();
+    },
+  });
+  document.getElementById("driveStatus").onclick=()=>{
+    if(!accessToken) tokenClient.requestAccessToken();
+    else driveSync(true);
+  };
+  setDriveStatus("warn",'&#x2601;&#xFE0F; <span style="text-decoration:underline;font-weight:800">Sign in to Google Drive</span> to sync across devices');
+}
+
+async function driveRequest(url, options){
+  const r=await fetch(url,{...options,headers:{...(options&&options.headers||{}),Authorization:`Bearer ${accessToken}`}});
+  if(r.status===401){
+    accessToken=null;
+    setDriveStatus("warn",'&#x2601;&#xFE0F; <span style="text-decoration:underline;font-weight:800">Sign in again</span> to reconnect Google Drive');
+    document.getElementById("driveStatus").onclick=()=>tokenClient.requestAccessToken();
+    throw new Error("token_expired");
+  }
+  return r;
+}
+
+async function findDriveFile(){
+  if(driveFileId) return driveFileId;
+  const r=await driveRequest(
+    `https://www.googleapis.com/drive/v3/files?q=name%3D'${DRIVE_FILE_NAME}'%20and%20trashed%3Dfalse&fields=files(id)`,{}
+  );
+  const data=await r.json();
+  if(data.files&&data.files.length>0){ driveFileId=data.files[0].id; return driveFileId; }
+  return null;
+}
+
+async function driveSync(manual){
+  if(!accessToken){ if(tokenClient) tokenClient.requestAccessToken(); return; }
+  if(driveSyncing){ if(manual) toast("Already syncing…"); return; }
+  driveSyncing=true;
+  setDriveStatus("syncing","&#x2601;&#xFE0F; Syncing to Google Drive…");
+  try{
+    const backup=JSON.stringify({app:"gym-log-dashboard",savedAt:Date.now(),data:state});
+    let fid=await findDriveFile();
+    if(fid){
+      await driveRequest(
+        `https://www.googleapis.com/upload/drive/v3/files/${fid}?uploadType=media`,
+        {method:'PATCH',headers:{'Content-Type':'application/json'},body:backup}
+      );
+    } else {
+      const meta=new Blob([JSON.stringify({name:DRIVE_FILE_NAME,mimeType:'application/json'})],{type:'application/json'});
+      const content=new Blob([backup],{type:'application/json'});
+      const form=new FormData(); form.append('metadata',meta); form.append('file',content);
+      const r=await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',body:form});
+      const nf=await r.json(); driveFileId=nf.id;
+    }
+    setDriveStatus("ok","&#x2601;&#xFE0F; Synced to Google Drive · "+fmtTime(Date.now()));
+    if(manual) toast("Synced to Google Drive ✓");
+  } catch(e){
+    if(e.message!=="token_expired") setDriveStatus("warn","&#x26A0;&#xFE0F; Google Drive sync failed — tap to retry");
+  }
+  driveSyncing=false;
+}
+
+async function applyRestoredState(data,opts){
+  opts=opts||{};
+  state=data; if(!state.history) state.history=[];
+  await save();
+  initDatePicker(); render();
+  if(!opts.silent) toast("Restored ✓");
+}
+
+async function driveCheckAndMaybeRestore(){
+  if(!accessToken) return;
+  setDriveStatus("syncing","&#x2601;&#xFE0F; Checking Google Drive…");
+  try{
+    const fid=await findDriveFile();
+    if(!fid){ setDriveStatus("ok","&#x2601;&#xFE0F; Google Drive connected · no backup yet"); return; }
+    const metaR=await driveRequest(`https://www.googleapis.com/drive/v3/files/${fid}?fields=modifiedTime`,{});
+    const meta=await metaR.json();
+    const remoteTs=new Date(meta.modifiedTime).getTime();
+    const localTs=state.lastSaved||0;
+    const localEmpty=!(state.history&&state.history.length);
+    const loadFromDrive=async()=>{
+      const r=await driveRequest(`https://www.googleapis.com/drive/v3/files/${fid}?alt=media`,{});
+      const backup=await r.json();
+      if(backup.data) await applyRestoredState(backup.data,{silent:true});
+    };
+    if(localEmpty&&remoteTs){
+      await loadFromDrive();
+      setDriveStatus("ok","&#x2601;&#xFE0F; Restored from Google Drive · "+fmtTime(remoteTs));
+    } else if(remoteTs>localTs+5000){
+      if(confirm("A newer backup was found on Google Drive ("+fmtTime(remoteTs)+"). Load it now? This replaces what's on this device.")){
+        await loadFromDrive();
+        setDriveStatus("ok","&#x2601;&#xFE0F; Restored from Google Drive · "+fmtTime(remoteTs));
+      } else { setDriveStatus("ok","&#x2601;&#xFE0F; Google Drive available · kept this device's data"); }
+    } else {
+      setDriveStatus("ok","&#x2601;&#xFE0F; Google Drive up to date · "+fmtTime(remoteTs||localTs));
+    }
+  } catch(e){
+    if(e.message!=="token_expired") setDriveStatus("warn","&#x26A0;&#xFE0F; Couldn't check Google Drive — tap to retry");
+  }
+}
+
+// simple grip illustrations
+const ICONS = {
+  reg:`<svg viewBox="0 0 40 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+    <line x1="5" y1="8" x2="35" y2="8"/><line x1="4" y1="3.5" x2="4" y2="12.5"/><line x1="36" y1="3.5" x2="36" y2="12.5"/>
+    <circle cx="11" cy="8" r="2.3" fill="currentColor" stroke="none"/><circle cx="29" cy="8" r="2.3" fill="currentColor" stroke="none"/>
+    <line x1="9" y1="17.5" x2="31" y2="17.5" stroke-width="2"/></svg>`,
+  close:`<svg viewBox="0 0 40 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+    <line x1="5" y1="8" x2="35" y2="8"/><line x1="4" y1="3.5" x2="4" y2="12.5"/><line x1="36" y1="3.5" x2="36" y2="12.5"/>
+    <circle cx="17" cy="8" r="2.3" fill="currentColor" stroke="none"/><circle cx="23" cy="8" r="2.3" fill="currentColor" stroke="none"/>
+    <line x1="9" y1="17.5" x2="31" y2="17.5" stroke-width="2"/></svg>`
+};
+
+// ---- default routines ----
+const DEFAULTS = {
+  active: "push",
+  routines: {
+    push: {
+      name: "push super mini",
+      exercises: [
+        {name:"Rocky Pull-Up Pulldown", icon:"pullup", muscle:"Back", sets:[{reps:5,kg:0,done:false}]},
+        {name:"Bench · Set 1", icon:"bench", muscle:"Tri-set · reg → close → reg", sets:[
+          {label:"Regular",grip:"reg",reps:5,kg:60,done:false},
+          {label:"Close-grip",grip:"close",reps:5,kg:60,done:false},
+          {label:"Regular",grip:"reg",reps:5,kg:60,done:false}
+        ]},
+        {name:"Bench · Set 2", icon:"bench", muscle:"Tri-set · reg → close → reg", sets:[
+          {label:"Regular",grip:"reg",reps:5,kg:70,done:false},
+          {label:"Close-grip",grip:"close",reps:5,kg:70,done:false},
+          {label:"Regular",grip:"reg",reps:5,kg:70,done:false}
+        ]},
+        {name:"Bench · Set 3", icon:"bench", muscle:"Tri-set · reg → close → reg", sets:[
+          {label:"Regular",grip:"reg",reps:5,kg:80,done:false},
+          {label:"Close-grip",grip:"close",reps:5,kg:80,done:false},
+          {label:"Regular",grip:"reg",reps:5,kg:80,done:false}
+        ]},
+        {name:"Bench · Set 4", icon:"bench", muscle:"Tri-set · reg → close → reg", sets:[
+          {label:"Regular",grip:"reg",reps:5,kg:90,done:false},
+          {label:"Close-grip",grip:"close",reps:5,kg:90,done:false},
+          {label:"Regular",grip:"reg",reps:5,kg:90,done:false}
+        ]},
+      ]
+    },
+    rehab: {
+      name: "rehab / legs",
+      exercises: [
+        {name:"Step up + press with knee raise", icon:"stepup", muscle:"Legs", sets:Array(3).fill().map(()=>({reps:12,kg:8,done:false}))},
+        {name:"Lunge sideways with medicine ball", icon:"lunge_side", muscle:"Legs", sets:Array(3).fill().map(()=>({reps:8,kg:6,done:false}))},
+        {name:"Side plank + hip abduction", icon:"side_plank", muscle:"Glutes", sets:Array(3).fill().map(()=>({reps:8,kg:0,done:false}))},
+        {name:"Single-leg stand, running arms", icon:"single_leg", muscle:"Balance", sets:Array(3).fill().map(()=>({reps:10,kg:0,done:false}))},
+        {name:"Split squat with dumbbells", icon:"split_squat", muscle:"Legs", sets:Array(3).fill().map(()=>({reps:8,kg:6,done:false}))},
+        {name:"Knee extension single leg", icon:"knee_ext", muscle:"Quads", sets:Array(3).fill().map(()=>({reps:8,kg:0,done:false}))},
+        {name:"Seated leg curl", icon:"leg_curl", muscle:"Hamstrings", sets:Array(3).fill().map(()=>({reps:10,kg:0,done:false}))},
+        {name:"Leg press", icon:"leg_press", muscle:"Legs", sets:Array(3).fill().map(()=>({reps:8,kg:0,done:false}))},
+        {name:"Cable hip abduction", icon:"hip_abduction", muscle:"Glutes", sets:Array(3).fill().map(()=>({reps:12,kg:10,done:false}))},
+        {name:"Resisted static lunge", icon:"static_lunge", muscle:"Legs", sets:Array(3).fill().map(()=>({reps:8,kg:0,done:false}))},
+        {name:"Resisted knee extension in stand", icon:"knee_ext_stand", muscle:"Quads", sets:Array(3).fill().map(()=>({reps:15,kg:0,done:false}))},
+      ]
+    },
+    abs: {
+      name: "abs",
+      exercises: [
+        {name:"Air Twisting Crunch", icon:"air_twist", muscle:"Core", sets:[{reps:25,kg:0,done:false}]},
+        {name:"Oblique Crunches Floor", icon:"oblique_floor", muscle:"Core", sets:[{reps:24,kg:0,done:false}]},
+        {name:"Air Bike", icon:"air_bike", muscle:"Core", sets:[{reps:25,kg:0,done:false},{reps:25,kg:0,done:false}]},
+        {name:"Lying Scissor Kick", icon:"scissor", muscle:"Legs", sets:[{reps:20,kg:0,done:false}]},
+        {name:"Crunch (leg raise)", icon:"leg_raise_crunch", muscle:"Core", sets:[{reps:25,kg:0,done:false}]},
+        {name:"Front Plank", icon:"front_plank", muscle:"Core", sets:[{time:45,done:false}]},
+        {name:"Wide Hand Push Up", icon:"pushup", muscle:"Chest", sets:[{reps:20,kg:0,done:false}]},
+        {name:"Kettlebell Sit-up", icon:"kb_situp", muscle:"Core", sets:[{reps:10,kg:10,done:false}]},
+        {name:"Kettlebell Goblet Squat", icon:"goblet_squat", muscle:"Legs", sets:[{reps:30,kg:12,done:false}]},
+        {name:"Kettlebell Swing", icon:"kb_swing", muscle:"Legs", sets:[{reps:20,kg:12,done:false}]},
+      ]
+    },
+    abripperx: {
+      name: "ab ripper x",
+      fullVideo: "P90X Ab Ripper X full workout",
+      exercises: [
+        {name:"In & Outs", icon:"arx_inout", muscle:"Core", vid:"P90X Ab Ripper X In and Outs", sets:[{reps:25,kg:0,done:false}]},
+        {name:"Bicycles (fwd + reverse)", icon:"arx_bicycle", muscle:"Core", vid:"P90X Ab Ripper X Bicycles", sets:[{reps:25,kg:0,done:false}]},
+        {name:"Crunchy Frog", icon:"arx_frog", muscle:"Core", vid:"P90X Ab Ripper X Crunchy Frog", sets:[{reps:25,kg:0,done:false}]},
+        {name:"Wide / Cross-Leg Sit-ups", icon:"arx_widesitup", muscle:"Core", vid:"P90X Ab Ripper X Wide Leg Sit Ups", sets:[{reps:25,kg:0,done:false}]},
+        {name:"Fifer Scissors", icon:"arx_fifer", muscle:"Core", vid:"P90X Ab Ripper X Fifer Scissors", sets:[{reps:25,kg:0,done:false}]},
+        {name:"Hip Rock & Raise", icon:"arx_hiprock", muscle:"Core", vid:"P90X Ab Ripper X Hip Rock and Raise", sets:[{reps:25,kg:0,done:false}]},
+        {name:"Pulse-Ups (Heels to Heaven)", icon:"arx_pulseup", muscle:"Core", vid:"P90X Ab Ripper X Heels to the Heavens", sets:[{reps:25,kg:0,done:false}]},
+        {name:"V-Up / Roll-Up", icon:"arx_vup", muscle:"Core", vid:"P90X Ab Ripper X V-Up Roll-Up", sets:[{reps:25,kg:0,done:false}]},
+        {name:"Oblique V-Ups", icon:"arx_obliquevup", muscle:"Core", vid:"P90X Ab Ripper X Oblique V-Ups", sets:[{reps:25,kg:0,done:false}]},
+        {name:"Leg Climbs", icon:"arx_legclimb", muscle:"Core", vid:"P90X Ab Ripper X Leg Climbs", sets:[{reps:12,kg:0,done:false}]},
+        {name:"Mason Twist", icon:"arx_mason", muscle:"Core", vid:"P90X Ab Ripper X Mason Twist", sets:[{reps:50,kg:0,done:false}]},
+      ]
+    }
+  },
+  history: []
+};
+
+const EXICONS = {"bench": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"13\" cy=\"28\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"13\" y1=\"31\" x2=\"34\" y2=\"31\"/><line x1=\"16\" y1=\"31\" x2=\"16\" y2=\"39\"/><line x1=\"32\" y1=\"31\" x2=\"32\" y2=\"39\"/> <line x1=\"16\" y1=\"28\" x2=\"33\" y2=\"28\"/> <line x1=\"20\" y1=\"15\" x2=\"40\" y2=\"15\"/><line x1=\"19\" y1=\"11\" x2=\"19\" y2=\"19\"/><line x1=\"41\" y1=\"11\" x2=\"41\" y2=\"19\"/> <line x1=\"24\" y1=\"28\" x2=\"26\" y2=\"15\"/><line x1=\"31\" y1=\"28\" x2=\"30\" y2=\"15\"/></svg>", "pullup": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"9\" y1=\"9\" x2=\"39\" y2=\"9\"/><line x1=\"13\" y1=\"9\" x2=\"13\" y2=\"5\"/><line x1=\"35\" y1=\"9\" x2=\"35\" y2=\"5\"/><circle cx=\"24\" cy=\"17\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"24\" y1=\"20\" x2=\"24\" y2=\"31\"/> <line x1=\"24\" y1=\"20\" x2=\"18\" y2=\"10\"/><line x1=\"24\" y1=\"20\" x2=\"30\" y2=\"10\"/> <line x1=\"24\" y1=\"31\" x2=\"19\" y2=\"40\"/><line x1=\"24\" y1=\"31\" x2=\"29\" y2=\"40\"/></svg>", "stepup": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"28\" y1=\"40\" x2=\"40\" y2=\"40\"/><line x1=\"28\" y1=\"40\" x2=\"28\" y2=\"31\"/><line x1=\"28\" y1=\"31\" x2=\"40\" y2=\"31\"/><line x1=\"40\" y1=\"31\" x2=\"40\" y2=\"40\"/><circle cx=\"15\" cy=\"12\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"15\" y1=\"15\" x2=\"17\" y2=\"27\"/> <line x1=\"17\" y1=\"27\" x2=\"28\" y2=\"31\"/> <line x1=\"17\" y1=\"27\" x2=\"15\" y2=\"40\"/> <line x1=\"15\" y1=\"17\" x2=\"10\" y2=\"9\"/><line x1=\"9\" y1=\"7\" x2=\"11\" y2=\"11\"/> <line x1=\"17\" y1=\"20\" x2=\"22\" y2=\"26\"/></svg>", "lunge_side": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"24\" cy=\"9\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"24\" y1=\"12\" x2=\"24\" y2=\"23\"/> <line x1=\"24\" y1=\"23\" x2=\"13\" y2=\"38\"/><line x1=\"13\" y1=\"38\" x2=\"9\" y2=\"38\"/> <line x1=\"24\" y1=\"23\" x2=\"37\" y2=\"34\"/><line x1=\"37\" y1=\"34\" x2=\"40\" y2=\"34\"/> <circle cx=\"24\" cy=\"20\" r=\"4\" fill=\"none\"/> <line x1=\"24\" y1=\"14\" x2=\"21\" y2=\"20\"/><line x1=\"24\" y1=\"14\" x2=\"27\" y2=\"20\"/></svg>", "side_plank": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"9\" y1=\"40\" x2=\"11\" y2=\"30\"/><line x1=\"9\" y1=\"40\" x2=\"13\" y2=\"40\"/><circle cx=\"9\" cy=\"27\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"11\" y1=\"29\" x2=\"40\" y2=\"40\"/> <line x1=\"40\" y1=\"40\" x2=\"44\" y2=\"40\"/> <line x1=\"26\" y1=\"35\" x2=\"26\" y2=\"22\"/></svg>", "single_leg": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"24\" cy=\"9\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"24\" y1=\"12\" x2=\"24\" y2=\"25\"/> <line x1=\"24\" y1=\"25\" x2=\"24\" y2=\"40\"/> <line x1=\"24\" y1=\"25\" x2=\"33\" y2=\"26\"/><line x1=\"33\" y1=\"26\" x2=\"33\" y2=\"34\"/> <line x1=\"24\" y1=\"16\" x2=\"16\" y2=\"11\"/><line x1=\"24\" y1=\"16\" x2=\"32\" y2=\"21\"/> <ellipse cx=\"24\" cy=\"42\" rx=\"7\" ry=\"2\" fill=\"none\"/></svg>", "split_squat": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"24\" cy=\"9\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"24\" y1=\"12\" x2=\"24\" y2=\"24\"/> <line x1=\"24\" y1=\"24\" x2=\"31\" y2=\"32\"/><line x1=\"31\" y1=\"32\" x2=\"31\" y2=\"40\"/> <line x1=\"24\" y1=\"24\" x2=\"16\" y2=\"33\"/><line x1=\"16\" y1=\"33\" x2=\"17\" y2=\"40\"/> <line x1=\"18\" y1=\"21\" x2=\"18\" y2=\"27\"/><line x1=\"30\" y1=\"21\" x2=\"30\" y2=\"27\"/> <circle cx=\"18\" cy=\"21\" r=\"1.6\" fill=\"#111\" stroke=\"none\"/><circle cx=\"18\" cy=\"27\" r=\"1.6\" fill=\"#111\" stroke=\"none\"/> <circle cx=\"30\" cy=\"21\" r=\"1.6\" fill=\"#111\" stroke=\"none\"/><circle cx=\"30\" cy=\"27\" r=\"1.6\" fill=\"#111\" stroke=\"none\"/></svg>", "knee_ext": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"11\" y1=\"13\" x2=\"11\" y2=\"31\"/><line x1=\"11\" y1=\"31\" x2=\"26\" y2=\"31\"/><circle cx=\"11\" cy=\"9\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"26\" y1=\"31\" x2=\"26\" y2=\"23\"/> <line x1=\"26\" y1=\"23\" x2=\"39\" y2=\"20\"/> <circle cx=\"39\" cy=\"21\" r=\"2.4\" fill=\"#111\" stroke=\"none\"/> <line x1=\"11\" y1=\"22\" x2=\"20\" y2=\"22\"/></svg>", "leg_curl": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"11\" y1=\"11\" x2=\"11\" y2=\"29\"/><line x1=\"11\" y1=\"29\" x2=\"26\" y2=\"29\"/><circle cx=\"11\" cy=\"8\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"26\" y1=\"29\" x2=\"35\" y2=\"29\"/> <line x1=\"35\" y1=\"29\" x2=\"35\" y2=\"38\"/> <circle cx=\"35\" cy=\"39\" r=\"2.4\" fill=\"#111\" stroke=\"none\"/> <line x1=\"11\" y1=\"20\" x2=\"20\" y2=\"20\"/></svg>", "leg_press": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"11\" y1=\"13\" x2=\"11\" y2=\"31\"/><line x1=\"11\" y1=\"31\" x2=\"22\" y2=\"31\"/><circle cx=\"11\" cy=\"9\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"22\" y1=\"31\" x2=\"29\" y2=\"26\"/> <line x1=\"29\" y1=\"26\" x2=\"37\" y2=\"26\"/> <line x1=\"40\" y1=\"17\" x2=\"40\" y2=\"35\"/> <line x1=\"37\" y1=\"26\" x2=\"40\" y2=\"26\"/></svg>", "hip_abduction": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"20\" cy=\"9\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"20\" y1=\"12\" x2=\"20\" y2=\"26\"/> <line x1=\"20\" y1=\"26\" x2=\"20\" y2=\"40\"/> <line x1=\"20\" y1=\"26\" x2=\"34\" y2=\"33\"/> <line x1=\"9\" y1=\"20\" x2=\"9\" y2=\"34\"/> <line x1=\"9\" y1=\"27\" x2=\"20\" y2=\"27\" stroke-dasharray=\"2 2\"/></svg>", "static_lunge": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"22\" cy=\"9\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"22\" y1=\"12\" x2=\"22\" y2=\"24\"/> <line x1=\"22\" y1=\"24\" x2=\"29\" y2=\"32\"/><line x1=\"29\" y1=\"32\" x2=\"29\" y2=\"40\"/> <line x1=\"22\" y1=\"24\" x2=\"14\" y2=\"33\"/><line x1=\"14\" y1=\"33\" x2=\"15\" y2=\"40\"/> <line x1=\"29\" y1=\"36\" x2=\"40\" y2=\"30\" stroke-dasharray=\"3 2\"/></svg>", "knee_ext_stand": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"20\" cy=\"9\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"20\" y1=\"12\" x2=\"20\" y2=\"25\"/> <line x1=\"20\" y1=\"25\" x2=\"18\" y2=\"40\"/> <line x1=\"20\" y1=\"25\" x2=\"24\" y2=\"40\"/> <line x1=\"38\" y1=\"14\" x2=\"38\" y2=\"40\"/> <path d=\"M20 27 Q30 25 38 24\" fill=\"none\" stroke-dasharray=\"3 2\"/></svg>", "air_twist": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"13\" cy=\"31\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"15\" y1=\"31\" x2=\"24\" y2=\"27\"/><line x1=\"11\" y1=\"33\" x2=\"9\" y2=\"30\"/> <line x1=\"24\" y1=\"27\" x2=\"22\" y2=\"21\"/> <line x1=\"26\" y1=\"33\" x2=\"31\" y2=\"24\"/><line x1=\"31\" y1=\"24\" x2=\"28\" y2=\"30\"/> <line x1=\"26\" y1=\"33\" x2=\"39\" y2=\"35\"/></svg>", "oblique_floor": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"22\" y1=\"38\" x2=\"41\" y2=\"39\"/><circle cx=\"13\" cy=\"26\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"22\" y1=\"38\" x2=\"15\" y2=\"28\"/> <line x1=\"15\" y1=\"28\" x2=\"20\" y2=\"23\"/> <line x1=\"22\" y1=\"38\" x2=\"30\" y2=\"38\"/></svg>", "air_bike": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"31\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"13\" y1=\"31\" x2=\"25\" y2=\"32\"/><line x1=\"11\" y1=\"29\" x2=\"8\" y2=\"32\"/> <line x1=\"25\" y1=\"32\" x2=\"31\" y2=\"23\"/><line x1=\"31\" y1=\"23\" x2=\"28\" y2=\"30\"/> <line x1=\"25\" y1=\"32\" x2=\"41\" y2=\"35\"/></svg>", "scissor": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"32\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"12\" y1=\"33\" x2=\"25\" y2=\"34\"/> <line x1=\"25\" y1=\"34\" x2=\"33\" y2=\"17\"/> <line x1=\"25\" y1=\"34\" x2=\"40\" y2=\"26\"/></svg>", "leg_raise_crunch": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"32\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"12\" y1=\"33\" x2=\"24\" y2=\"33\"/> <line x1=\"24\" y1=\"33\" x2=\"29\" y2=\"23\"/> <line x1=\"29\" y1=\"23\" x2=\"39\" y2=\"22\"/></svg>", "front_plank": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"13\" cy=\"28\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"16\" y1=\"29\" x2=\"38\" y2=\"34\"/> <line x1=\"38\" y1=\"34\" x2=\"43\" y2=\"38\"/> <line x1=\"11\" y1=\"39\" x2=\"20\" y2=\"39\"/> <line x1=\"16\" y1=\"39\" x2=\"16\" y2=\"30\"/></svg>", "pushup": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"25\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"14\" y1=\"26\" x2=\"35\" y2=\"32\"/> <line x1=\"35\" y1=\"32\" x2=\"43\" y2=\"38\"/> <line x1=\"17\" y1=\"27\" x2=\"12\" y2=\"38\"/> <line x1=\"25\" y1=\"29\" x2=\"27\" y2=\"38\"/></svg>", "kb_situp": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"15\" y1=\"37\" x2=\"27\" y2=\"25\"/><circle cx=\"29\" cy=\"22\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"27\" y1=\"25\" x2=\"30\" y2=\"14\"/><circle cx=\"30\" cy=\"11\" r=\"3\" fill=\"none\"/><line x1=\"28.4\" y1=\"8\" x2=\"31.6\" y2=\"8\"/> <line x1=\"15\" y1=\"37\" x2=\"24\" y2=\"31\"/><line x1=\"24\" y1=\"31\" x2=\"25\" y2=\"40\"/> <line x1=\"11\" y1=\"38\" x2=\"16\" y2=\"38\"/></svg>", "goblet_squat": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"18\" cy=\"10\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"19\" y1=\"13\" x2=\"21\" y2=\"24\"/> <line x1=\"21\" y1=\"24\" x2=\"31\" y2=\"25\"/><line x1=\"31\" y1=\"25\" x2=\"31\" y2=\"40\"/> <line x1=\"21\" y1=\"24\" x2=\"19\" y2=\"33\"/><line x1=\"19\" y1=\"33\" x2=\"19\" y2=\"40\"/> <line x1=\"20\" y1=\"16\" x2=\"26\" y2=\"18\"/><circle cx=\"28\" cy=\"18\" r=\"3\" fill=\"none\"/><line x1=\"26.4\" y1=\"15\" x2=\"29.6\" y2=\"15\"/></svg>", "kb_swing": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"15\" cy=\"13\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"17\" y1=\"15\" x2=\"25\" y2=\"25\"/> <line x1=\"25\" y1=\"25\" x2=\"22\" y2=\"40\"/><line x1=\"25\" y1=\"25\" x2=\"28\" y2=\"40\"/> <line x1=\"20\" y1=\"19\" x2=\"34\" y2=\"24\"/><circle cx=\"36\" cy=\"25\" r=\"3\" fill=\"none\"/><line x1=\"34.4\" y1=\"22\" x2=\"37.6\" y2=\"22\"/></svg>", "arx_inout": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"13\" cy=\"22\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"15\" y1=\"24\" x2=\"21\" y2=\"32\"/> <line x1=\"16\" y1=\"26\" x2=\"27\" y2=\"24\"/> <line x1=\"21\" y1=\"32\" x2=\"29\" y2=\"27\"/><line x1=\"29\" y1=\"27\" x2=\"25\" y2=\"32\"/><line x1=\"31\" y1=\"29\" x2=\"40\" y2=\"29\"/><line x1=\"31\" y1=\"29\" x2=\"33.5\" y2=\"26.5\"/><line x1=\"31\" y1=\"29\" x2=\"33.5\" y2=\"31.5\"/><line x1=\"40\" y1=\"29\" x2=\"37.5\" y2=\"26.5\"/><line x1=\"40\" y1=\"29\" x2=\"37.5\" y2=\"31.5\"/></svg>", "arx_bicycle": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"22\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"14\" y1=\"24\" x2=\"20\" y2=\"32\"/> <line x1=\"15\" y1=\"26\" x2=\"9\" y2=\"30\"/> <line x1=\"20\" y1=\"32\" x2=\"27\" y2=\"25\"/><line x1=\"27\" y1=\"25\" x2=\"24\" y2=\"31\"/> <line x1=\"20\" y1=\"32\" x2=\"37\" y2=\"34\"/> <path d=\"M30 36 a4 4 0 1 0 4 -4\" fill=\"none\"/></svg>", "arx_frog": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"21\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"14\" y1=\"23\" x2=\"20\" y2=\"31\"/> <line x1=\"15\" y1=\"25\" x2=\"9\" y2=\"31\"/> <line x1=\"20\" y1=\"31\" x2=\"28\" y2=\"26\"/><line x1=\"28\" y1=\"26\" x2=\"23\" y2=\"31\"/> <path d=\"M16 27 Q23 34 29 28\" fill=\"none\"/><line x1=\"31\" y1=\"22\" x2=\"38\" y2=\"22\"/><line x1=\"31\" y1=\"22\" x2=\"33.5\" y2=\"19.5\"/><line x1=\"31\" y1=\"22\" x2=\"33.5\" y2=\"24.5\"/><line x1=\"38\" y1=\"22\" x2=\"35.5\" y2=\"19.5\"/><line x1=\"38\" y1=\"22\" x2=\"35.5\" y2=\"24.5\"/></svg>", "arx_widesitup": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"20\" y1=\"34\" x2=\"8\" y2=\"40\"/><line x1=\"20\" y1=\"34\" x2=\"33\" y2=\"40\"/><circle cx=\"23\" cy=\"21\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"20\" y1=\"34\" x2=\"22\" y2=\"24\"/> <line x1=\"22\" y1=\"25\" x2=\"31\" y2=\"18\"/></svg>", "arx_fifer": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"9\" cy=\"33\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"11\" y1=\"34\" x2=\"23\" y2=\"35\"/> <line x1=\"23\" y1=\"35\" x2=\"29\" y2=\"17\"/> <line x1=\"23\" y1=\"35\" x2=\"41\" y2=\"33\"/> <line x1=\"20\" y1=\"38\" x2=\"25\" y2=\"38\"/></svg>", "arx_hiprock": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"9\" y1=\"37\" x2=\"18\" y2=\"30\"/><circle cx=\"8\" cy=\"35\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"18\" y1=\"30\" x2=\"14\" y2=\"36\"/><line x1=\"14\" y1=\"36\" x2=\"22\" y2=\"40\"/> <line x1=\"18\" y1=\"30\" x2=\"28\" y2=\"34\"/><line x1=\"28\" y1=\"34\" x2=\"22\" y2=\"40\"/><line x1=\"18\" y1=\"28\" x2=\"18\" y2=\"22\"/><line x1=\"15.5\" y1=\"24.5\" x2=\"18\" y2=\"22\"/><line x1=\"20.5\" y1=\"24.5\" x2=\"18\" y2=\"22\"/></svg>", "arx_pulseup": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"34\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"12\" y1=\"35\" x2=\"22\" y2=\"35\"/> <line x1=\"22\" y1=\"35\" x2=\"23\" y2=\"16\"/><line x1=\"23\" y1=\"14\" x2=\"23\" y2=\"8\"/><line x1=\"20.5\" y1=\"10.5\" x2=\"23\" y2=\"8\"/><line x1=\"25.5\" y1=\"10.5\" x2=\"23\" y2=\"8\"/></svg>", "arx_vup": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"20\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"13\" y1=\"22\" x2=\"22\" y2=\"36\"/> <line x1=\"22\" y1=\"36\" x2=\"34\" y2=\"20\"/> <line x1=\"14\" y1=\"25\" x2=\"30\" y2=\"24\"/></svg>", "arx_obliquevup": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"28\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"13\" y1=\"29\" x2=\"22\" y2=\"37\"/> <line x1=\"22\" y1=\"37\" x2=\"36\" y2=\"29\"/> <line x1=\"15\" y1=\"31\" x2=\"30\" y2=\"32\"/> <line x1=\"20\" y1=\"40\" x2=\"38\" y2=\"40\"/></svg>", "arx_legclimb": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"34\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"12\" y1=\"35\" x2=\"22\" y2=\"35\"/> <line x1=\"22\" y1=\"35\" x2=\"24\" y2=\"14\"/> <line x1=\"22\" y1=\"35\" x2=\"36\" y2=\"36\"/> <circle cx=\"23\" cy=\"27\" r=\"1.7\" fill=\"#111\" stroke=\"none\"/> <circle cx=\"23.5\" cy=\"20\" r=\"1.7\" fill=\"#111\" stroke=\"none\"/></svg>", "arx_mason": "<svg viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"15\" cy=\"23\" r=\"3\" fill=\"#111\" stroke=\"none\"/> <line x1=\"17\" y1=\"25\" x2=\"22\" y2=\"33\"/> <line x1=\"22\" y1=\"33\" x2=\"30\" y2=\"27\"/><line x1=\"30\" y1=\"27\" x2=\"28\" y2=\"32\"/> <line x1=\"18\" y1=\"27\" x2=\"10\" y2=\"31\"/> <circle cx=\"9\" cy=\"31\" r=\"2.3\" fill=\"none\"/><line x1=\"30\" y1=\"21\" x2=\"38\" y2=\"21\"/><line x1=\"30\" y1=\"21\" x2=\"32.5\" y2=\"18.5\"/><line x1=\"30\" y1=\"21\" x2=\"32.5\" y2=\"23.5\"/><line x1=\"38\" y1=\"21\" x2=\"35.5\" y2=\"18.5\"/><line x1=\"38\" y1=\"21\" x2=\"35.5\" y2=\"23.5\"/></svg>"};
+
+const VIDQ = {
+ air_twist:"twisting crunch abs", oblique_floor:"oblique crunch floor", air_bike:"bicycle crunch air bike", scissor:"lying scissor kicks", leg_raise_crunch:"reverse crunch leg raise", front_plank:"front plank hold", pushup:"wide hand push up", kb_situp:"kettlebell sit up", goblet_squat:"kettlebell goblet squat", kb_swing:"kettlebell swing",
+  pullup:"rocky pull up pulldown", bench:"barbell bench press", stepup:"step up to press with knee raise",
+  lunge_side:"lateral lunge with medicine ball", side_plank:"side plank hip abduction",
+  single_leg:"single leg balance running arms exercise", split_squat:"dumbbell split squat",
+  knee_ext:"single leg extension machine", leg_curl:"seated leg curl machine",
+  leg_press:"leg press machine", hip_abduction:"cable hip abduction",
+  static_lunge:"resisted static lunge knee alignment", knee_ext_stand:"banded terminal knee extension"
+};
+function videoURL(ex){
+  const q = ex.vid ? ex.vid : ((VIDQ[ex.icon]||ex.name)+" how to technique");
+  return "https://www.youtube.com/results?search_query="+encodeURIComponent(q);
+}
+
+let selectedISO=null, popYM=null;
+let state = null;
+
+function todayStr(){
+  const d=new Date();
+  return d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
+}
+function dateKey(){
+  const d=new Date();
+  return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear();
+}
+
+async function load(){
+  try{
+    const saved=localStorage.getItem('gym_state');
+    state=saved?JSON.parse(saved):structuredClone(DEFAULTS);
+  }catch(e){ state=structuredClone(DEFAULTS); }
+  if(!state.routines) state.routines={};
+  if(!state.history) state.history=[];
+  for(const k in DEFAULTS.routines){
+    if(!state.routines[k]){ state.routines[k]=structuredClone(DEFAULTS.routines[k]); }
+  }
+  document.getElementById("todayLbl").textContent=todayStr();
+  initDatePicker();
+  updatePersistBanner();
+  render();
+  initGoogleAuth();
+}
+
+let lastSaveOK=true;
+async function save(){
+  try{
+    state.lastSaved=Date.now();
+    localStorage.setItem('gym_state',JSON.stringify(state));
+    lastSaveOK=true;
+  }catch(e){ lastSaveOK=false; }
+  updatePersistBanner();
+}
+
+function fmtTime(ts){ if(!ts) return null; const d=new Date(ts);
+  return d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" "+d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}); }
+function updatePersistBanner(){
+  const el=document.getElementById("persist"); if(!el) return;
+  if(!lastSaveOK){
+    el.className="persist warn";
+    el.innerHTML="⚠️ This device isn't keeping data between sessions. Tap <b>Export → Backup</b> to save a copy you own.";
+    return;
+  }
+  const t=fmtTime(state&&state.lastSaved);
+  el.className="persist ok";
+  el.innerHTML=t?("💾 Saved on this device · last save "+t):"💾 Saving to this device";
+}
+
+function curRoutine(){ return state.routines[state.active]; }
+function todayISO(){ const d=new Date(); return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+function sessionDate(){
+  const iso=selectedISO||todayISO();
+  const p=iso.split("-"); return p[2]+"/"+p[1]+"/"+p[0];
+}
+function updateHeaderDate(){
+  const lbl=document.getElementById("todayLbl");
+  if(selectedISO&&selectedISO!==todayISO()){
+    const p=selectedISO.split("-"); const d=new Date(+p[0],+p[1]-1,+p[2]);
+    lbl.textContent="Logging for "+d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"long"});
+    lbl.classList.add("backdate");
+  } else { lbl.textContent=todayStr(); lbl.classList.remove("backdate"); }
+}
+function setSelectedDate(iso){
+  selectedISO=iso;
+  const btn=document.getElementById("datePickBtn");
+  if(btn){ const p=iso.split("-"); const d=new Date(+p[0],+p[1]-1,+p[2]);
+    btn.textContent=(iso===todayISO())?"Today":d.toLocaleDateString("en-GB",{day:"numeric",month:"short"}); }
+  updateHeaderDate();
+}
+function loggedDaysInMonth(y,m){
+  const set=new Set();
+  (state.history||[]).forEach(h=>{const d=parseD(h.date); if(d.getFullYear()===y&&d.getMonth()===m) set.add(d.getDate());});
+  return set;
+}
+function renderDatePop(){
+  const [y,m]=popYM; const logged=loggedDaysInMonth(y,m);
+  const first=new Date(y,m,1); let startW=(first.getDay()+6)%7; const total=new Date(y,m+1,0).getDate();
+  const monthName=new Date(y,m,1).toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+  const sp=selectedISO.split("-"); const selY=+sp[0],selM=+sp[1]-1,selD=+sp[2];
+  const td=new Date(),tY=td.getFullYear(),tM=td.getMonth(),tD=td.getDate();
+  const wd=["M","T","W","T","F","S","S"];
+  let html=`<div class="dp-head"><button class="dp-nav" id="dpPrev">‹</button><div class="dp-title">${monthName}</div><button class="dp-nav" id="dpNext">›</button></div>`;
+  html+='<div class="dp-grid">'+wd.map(d=>`<div class="dp-wd">${d}</div>`).join("");
+  for(let i=0;i<startW;i++) html+='<div></div>';
+  for(let d=1;d<=total;d++){
+    const isLog=logged.has(d), isSel=(y===selY&&m===selM&&d===selD), isToday=(y===tY&&m===tM&&d===tD);
+    html+=`<button class="dp-d${isLog?" dp-log":""}${isSel?" dp-sel":""}${isToday?" dp-today":""}" data-d="${d}">${d}</button>`;
+  }
+  html+='</div><div class="dp-foot"><button class="dp-today-btn" id="dpToday">Jump to today</button></div>';
+  document.getElementById("datePopInner").innerHTML=html;
+  document.getElementById("dpPrev").onclick=()=>{popYM=[m===0?y-1:y, m===0?11:m-1]; renderDatePop();};
+  document.getElementById("dpNext").onclick=()=>{popYM=[m===11?y+1:y, m===11?0:m+1]; renderDatePop();};
+  document.getElementById("dpToday").onclick=()=>{ setSelectedDate(todayISO()); document.getElementById("datePop").classList.remove("show"); render(); };
+  document.querySelectorAll("#datePopInner .dp-d").forEach(b=>{
+    b.onclick=()=>{ const dd=+b.dataset.d; setSelectedDate(y+"-"+("0"+(m+1)).slice(-2)+"-"+("0"+dd).slice(-2));
+      document.getElementById("datePop").classList.remove("show"); render(); };
+  });
+}
+function initDatePicker(){
+  setSelectedDate(todayISO());
+  const btn=document.getElementById("datePickBtn"), pop=document.getElementById("datePop");
+  if(btn) btn.onclick=()=>{ const p=selectedISO.split("-"); popYM=[+p[0],+p[1]-1]; renderDatePop(); pop.classList.add("show"); };
+  if(pop) pop.onclick=(e)=>{ if(e.target===pop) pop.classList.remove("show"); };
+}
+function isSaved(ex,i){
+  const dt=sessionDate();
+  return (state.history||[]).some(h=>h.date===dt&&h.exercise===ex.name&&h.setIdx===i);
+}
+function jumpToDay(ddmmyyyy, routineName){
+  const p=ddmmyyyy.split("/"); setSelectedDate(p[2]+"-"+p[1]+"-"+p[0]);
+  for(const k in state.routines){ if(state.routines[k].name===routineName){ state.active=k; break; } }
+  switchView("log"); render();
+}
+
+function render(){
+  const tabs=document.getElementById("tabs"); tabs.innerHTML="";
+  Object.keys(state.routines).forEach(k=>{
+    const t=document.createElement("div");
+    t.className="tab"+(k===state.active?" active":"");
+    t.textContent=state.routines[k].name;
+    t.onclick=()=>{state.active=k;save();render();};
+    tabs.appendChild(t);
+  });
+
+  const c=document.getElementById("content"); c.innerHTML="";
+  const rt=curRoutine();
+  if(rt.fullVideo){
+    const fv=document.createElement("a"); fv.className="fullvid"; fv.target="_blank"; fv.rel="noopener";
+    fv.href="https://www.youtube.com/results?search_query="+encodeURIComponent(rt.fullVideo);
+    fv.innerHTML="▶ Watch the full "+rt.name+" routine";
+    c.appendChild(fv);
+  }
+  let totSets=0, totVol=0;
+
+  rt.exercises.forEach((ex,ei)=>{
+    let exVol=0;
+    ex.sets.forEach((s,si)=>{ if(isSaved(ex,si)||s.done){ totSets++; } exVol+=(s.reps||0)*(s.kg||0); });
+    totVol+=exVol;
+
+    const card=document.createElement("div"); card.className="ex";
+    const head=document.createElement("div"); head.className="ex-head";
+    head.innerHTML=`${ex.icon&&EXICONS[ex.icon]?'<div class="exthumb">'+EXICONS[ex.icon]+'</div>':""}
+      <div class="ex-title"><div class="ex-name"></div><div class="ex-muscle"></div><a class="howto" target="_blank" rel="noopener">▶ How to do this</a></div>
+      <div class="ex-vol">${exVol?exVol+" kg":""}</div><div class="ex-del">✕</div>`;
+    head.querySelector(".ex-name").textContent=ex.name;
+    head.querySelector(".ex-muscle").textContent=ex.muscle;
+    head.querySelector(".ex-del").onclick=()=>{ if(confirm("Remove "+ex.name+"?")){rt.exercises.splice(ei,1);save();render();} };
+    head.querySelector(".howto").href=videoURL(ex);
+    card.appendChild(head);
+
+    const sets=document.createElement("div"); sets.className="sets";
+    ex.sets.forEach((s,si)=>{
+      const row=document.createElement("div"); const _sv=isSaved(ex,si); row.className="setrow"+(_sv?" saved":(s.done?" done":""));
+      let snum;
+      if(s.label){
+        snum=document.createElement("div"); snum.className="glabel";
+        snum.innerHTML=ICONS[s.grip]||"";
+        const t=document.createElement("span"); t.className="gname"; t.textContent=s.label; snum.appendChild(t);
+      } else {
+        snum=document.createElement("div"); snum.className="snum"; snum.textContent=si+1;
+      }
+
+      const repsF=document.createElement("div"); repsF.className="field";
+      const repsI=document.createElement("input"); repsI.type="number"; repsI.inputMode="numeric"; repsI.value=s.reps;
+      repsI.onchange=()=>{s.reps=parseInt(repsI.value)||0;save();updateStats();repaintVol(card,ex);};
+      repsF.appendChild(repsI); const ru=document.createElement("span"); ru.className="u"; ru.textContent="reps"; repsF.appendChild(ru);
+
+      const kgF=document.createElement("div"); kgF.className="field";
+      const kgI=document.createElement("input"); kgI.type="number"; kgI.inputMode="decimal"; kgI.value=s.kg;
+      kgI.onchange=()=>{s.kg=parseFloat(kgI.value)||0;save();updateStats();repaintVol(card,ex);};
+      kgF.appendChild(kgI); const ku=document.createElement("span"); ku.className="u"; ku.textContent="kg"; kgF.appendChild(ku);
+
+      const gap=document.createElement("div"); gap.className="gap";
+      const tick=document.createElement("button"); tick.className="tick"; tick.textContent="✓";
+      tick.onclick=()=>{
+        if(isSaved(ex,si)){
+          state.history=state.history.filter(h=>!(h.date===sessionDate()&&h.exercise===ex.name&&h.setIdx===si));
+          s.done=false; save(); render();
+        } else { s.done=!s.done; row.classList.toggle("done"); save(); updateStats(); }
+      };
+      const rm=document.createElement("div"); rm.className="srm"; rm.textContent="–";
+      rm.onclick=()=>{ex.sets.splice(si,1);save();render();};
+
+      if(s.time!==undefined){
+        const tF=document.createElement("div"); tF.className="field";
+        const tI=document.createElement("input"); tI.type="number"; tI.inputMode="numeric"; tI.value=s.time;
+        tI.onchange=()=>{s.time=parseInt(tI.value)||0;save();};
+        tF.appendChild(tI); const tu=document.createElement("span"); tu.className="u"; tu.textContent="sec"; tF.appendChild(tu);
+        row.append(snum,tF,gap,tick,rm);
+      } else {
+        row.append(snum,repsF,kgF,gap,tick,rm);
+      }
+      sets.appendChild(row);
+    });
+    const addS=document.createElement("div"); addS.className="addset"; addS.textContent="+ Add set";
+    addS.onclick=()=>{
+      const last=ex.sets[ex.sets.length-1];
+      if(last&&last.time!==undefined){ ex.sets.push({time:last.time,done:false}); }
+      else { const l=last||{reps:8,kg:0}; ex.sets.push({reps:l.reps,kg:l.kg,done:false}); }
+      save();render();
+    };
+    sets.appendChild(addS);
+    card.appendChild(sets);
+    c.appendChild(card);
+  });
+
+  if(rt.exercises.length===0){
+    c.innerHTML='<div class="empty">No exercises in this routine yet.<br>Tap "Add exercise" below to start.</div>';
+  }
+  document.getElementById("statSets").textContent=totSets;
+  document.getElementById("statVol").textContent=totVol.toLocaleString();
+}
+
+function repaintVol(card,ex){
+  let v=0; ex.sets.forEach(s=>v+=(s.reps||0)*(s.kg||0));
+  card.querySelector(".ex-vol").textContent=v?v+" kg":"";
+}
+function updateStats(){
+  let totSets=0,totVol=0;
+  curRoutine().exercises.forEach(ex=>ex.sets.forEach((s,si)=>{if(isSaved(ex,si)||s.done)totSets++;totVol+=(s.reps||0)*(s.kg||0);}));
+  document.getElementById("statSets").textContent=totSets;
+  document.getElementById("statVol").textContent=totVol.toLocaleString();
+}
+
+function toast(msg){
+  const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"),1600);
+}
+
+document.getElementById("addEx").onclick=()=>{
+  const name=prompt("Exercise name?"); if(!name)return;
+  const muscle=prompt("Muscle group? (optional)")||"";
+  curRoutine().exercises.push({name,muscle,sets:[{reps:8,kg:0,done:false}]});
+  save();render();
+};
+
+document.getElementById("saveBtn").onclick=()=>{
+  const rt=curRoutine(); let added=0;
+  rt.exercises.forEach(ex=>ex.sets.forEach((s,i)=>{
+    if(s.done&&!isSaved(ex,i)){
+      if(s.time!==undefined){
+        state.history.push({date:sessionDate(),routine:rt.name,exercise:ex.name,muscle:ex.muscle,setIdx:i,detail:s.time+" sec hold",reps:"",kg:""});
+      } else {
+        state.history.push({date:sessionDate(),routine:rt.name,exercise:ex.name,muscle:ex.muscle,setIdx:i,detail:(s.label||("Set "+(i+1))),reps:s.reps,kg:s.kg});
+      }
+      s.done=false; added++;
+    }
+  }));
+  if(added===0){ toast("Tick some sets first"); return; }
+  save();render();
+  toast(added+" sets saved ✓ — marked gold");
+  driveSync();
+};
+
+function buildCSV(){
+  const rows=[["Date","Routine","Exercise","Grip / detail","Reps","Weight (kg)","Volume (kg)"]];
+  state.history.forEach(h=>{
+    rows.push([h.date,h.routine,h.exercise,(h.detail||""),h.reps,h.kg,(h.reps||0)*(h.kg||0)]);
+  });
+  return rows.map(r=>r.map(v=>{
+    v=String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+  }).join(",")).join("\n");
+}
+let exportMode="csv";
+function buildBackup(){ return JSON.stringify(state); }
+function fillBox(){ document.getElementById("csvBox").value=exportMode==="csv"?buildCSV():buildBackup(); }
+function setMode(m){ exportMode=m;
+  document.getElementById("segCsv").classList.toggle("on",m==="csv");
+  document.getElementById("segBackup").classList.toggle("on",m==="backup");
+  fillBox();
+}
+document.getElementById("exportBtn").onclick=()=>{
+  setMode("csv");
+  document.getElementById("modal").classList.add("show");
+  const m=document.getElementById("driveStatusModal");
+  if(m){ m.textContent=document.getElementById("driveStatus")?document.getElementById("driveStatus").textContent:""; }
+};
+document.getElementById("segCsv").onclick=()=>setMode("csv");
+document.getElementById("segBackup").onclick=()=>setMode("backup");
+document.getElementById("closeBtn").onclick=()=>document.getElementById("modal").classList.remove("show");
+document.getElementById("copyBtn").onclick=async()=>{
+  const txt=document.getElementById("csvBox").value;
+  try{ await navigator.clipboard.writeText(txt); toast("Copied ✓"); }
+  catch(e){ const b=document.getElementById("csvBox"); b.focus(); b.select(); toast("Select all + copy"); }
+};
+document.getElementById("dlBtn").onclick=()=>{
+  const isCsv=exportMode==="csv";
+  const blob=new Blob([isCsv?buildCSV():buildBackup()],{type:isCsv?"text/csv":"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=(isCsv?"workout_log_":"workout_backup_")+dateKey().replace(/\//g,"-")+(isCsv?".csv":".json");
+  document.body.appendChild(a); a.click(); a.remove();
+  toast("Downloaded ✓");
+};
+document.getElementById("restoreBtn").onclick=async()=>{
+  const txt=document.getElementById("restoreBox").value.trim();
+  if(!txt){ toast("Paste a backup first"); return; }
+  let data; try{ data=JSON.parse(txt); }catch(e){ toast("That doesn't look like a valid backup"); return; }
+  if(!data||!data.routines){ toast("Backup is missing its routines"); return; }
+  if(!confirm("Restore this backup? It replaces what's currently in the dashboard.")) return;
+  await applyRestoredState(data);
+  document.getElementById("modal").classList.remove("show");
+};
+document.getElementById("driveSyncNowBtn").onclick=()=>driveSync(true);
+
+/* ===== STATS MODULE ===== */
+const SCOL={fresh:"#22c55e",ok:"#84cc16",stale:"#f59e0b",neg:"#ef4444",none:"#4b5563"};
+const M2R={
+  "Back":["back"],"Chest":["chest"],"Triceps":["arms"],"Chest / Triceps":["chest","arms"],
+  "Core":["abs"],"Legs":["quads","hams"],"Glutes":["glutes"],"Quads":["quads"],
+  "Hamstrings":["hams"],"Balance":["quads"]
+};
+const REGIONS={
+  chest:{name:"Chest",mx:110,my:70,lx:70,ly:70,side:"front",anchor:"end"},
+  arms:{name:"Arms",mx:82,my:86,lx:60,ly:100,side:"front",anchor:"end"},
+  abs:{name:"Abs",mx:110,my:104,lx:64,ly:128,side:"front",anchor:"end"},
+  quads:{name:"Quads",mx:103,my:150,lx:60,ly:160,side:"front",anchor:"end"},
+  back:{name:"Back",mx:270,my:70,lx:312,ly:70,side:"back",anchor:"start"},
+  glutes:{name:"Glutes",mx:270,my:118,lx:312,ly:118,side:"back",anchor:"start"},
+  hams:{name:"Hams",mx:263,my:150,lx:316,ly:158,side:"back",anchor:"start"}
+};
+
+let demoMode=false;
+
+function parseD(s){ const p=String(s).split("/"); return new Date(+p[2],+p[1]-1,+p[0]); }
+function d0(dt){ return new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()); }
+function daysAgo(dt){ return Math.round((d0(new Date())-d0(dt))/86400000); }
+function bucket(days){ if(days==null) return "none"; if(days<=2) return "fresh"; if(days<=5) return "ok"; if(days<=9) return "stale"; return "neg"; }
+
+function nameMuscleMap(){
+  const m={};
+  for(const k in state.routines) state.routines[k].exercises.forEach(e=>{ m[e.name]=e.muscle; });
+  return m;
+}
+
+function activeHistory(){ return demoMode?DEMO_HISTORY:(state.history||[]); }
+
+function computeRegions(){
+  const nm=nameMuscleMap();
+  const reg={}; for(const r in REGIONS) reg[r]={last:null,sessions:new Set(),vol:0,setCount:0};
+  activeHistory().forEach(h=>{
+    const muscle=h.muscle||nm[h.exercise]||"";
+    const rs=M2R[muscle]||[];
+    const dt=parseD(h.date);
+    rs.forEach(rk=>{
+      if(!reg[rk]) return;
+      if(!reg[rk].last||dt>reg[rk].last) reg[rk].last=dt;
+      reg[rk].sessions.add(h.date);
+      reg[rk].setCount++;
+      reg[rk].vol+=(parseFloat(h.reps)||0)*(parseFloat(h.kg)||0);
+    });
+  });
+  for(const r in reg){ reg[r].days=reg[r].last?daysAgo(reg[r].last):null; reg[r].state=bucket(reg[r].days); reg[r].count=reg[r].sessions.size; }
+  return reg;
+}
+
+function mann(cx,top){
+  const f='#2a2f2d';
+  return `<circle cx="${cx}" cy="${top+10}" r="12" fill="${f}"/>
+  <rect x="${cx-20}" y="${top+22}" width="40" height="40" rx="14" fill="${f}"/>
+  <rect x="${cx-30}" y="${top+24}" width="12" height="46" rx="6" fill="${f}"/>
+  <rect x="${cx+18}" y="${top+24}" width="12" height="46" rx="6" fill="${f}"/>
+  <rect x="${cx-18}" y="${top+58}" width="36" height="20" rx="9" fill="${f}"/>
+  <rect x="${cx-17}" y="${top+74}" width="15" height="70" rx="7" fill="${f}"/>
+  <rect x="${cx+2}" y="${top+74}" width="15" height="70" rx="7" fill="${f}"/>`;
+}
+
+function drawBody(reg){
+  const W=380,H=230; let p=[];
+  p.push(`<text x="20" y="22" fill="#7d8580" font-size="11" font-weight="700">FRONT</text>`);
+  p.push(`<text x="250" y="22" fill="#7d8580" font-size="11" font-weight="700">BACK</text>`);
+  p.push(mann(110,32)); p.push(mann(270,32));
+  for(const rk in REGIONS){
+    const R=REGIONS[rk],st=reg[rk].state,c=SCOL[st];
+    const dtxt=reg[rk].days==null?"never":(reg[rk].days===0?"today":reg[rk].days+"d ago");
+    p.push(`<line x1="${R.lx}" y1="${R.ly}" x2="${R.mx}" y2="${R.my}" stroke="${c}" stroke-width="1.4" opacity="0.7"/>`);
+    p.push(`<circle cx="${R.mx}" cy="${R.my}" r="8" fill="${c}" stroke="#0d0f0e" stroke-width="2"/>`);
+    p.push(`<circle cx="${R.lx}" cy="${R.ly}" r="2.5" fill="${c}"/>`);
+    const tx=R.lx+(R.anchor==="start"?8:-8);
+    p.push(`<text x="${tx}" y="${R.ly-2}" fill="#f4f6f5" font-size="11" font-weight="700" text-anchor="${R.anchor}">${R.name}</text>`);
+    p.push(`<text x="${tx}" y="${R.ly+11}" fill="${c}" font-size="10" font-weight="700" text-anchor="${R.anchor}">${dtxt}</text>`);
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;font-family:inherit">${p.join("")}</svg>`;
+}
+
+function drawMuscleBars(reg){
+  const rows=Object.keys(REGIONS).map(r=>({n:REGIONS[r].name,v:reg[r].setCount,c:SCOL[reg[r].state]}));
+  const max=Math.max(1,...rows.map(x=>x.v));
+  const tot=rows.reduce((a,b)=>a+b.v,0);
+  let html=rows.sort((a,b)=>b.v-a.v).map(x=>{
+    const pct=Math.round(x.v/max*100),share=tot?Math.round(x.v/tot*100):0;
+    return `<div class="mbar"><div class="mbar-l">${x.n}</div><div class="mbar-t"><div class="mbar-f" style="width:${pct}%;background:${x.c}"></div></div><div class="mbar-v">${x.v?share+"%":"—"}</div></div>`;
+  }).join("");
+  if(!tot) html='<div class="muted">No logged sets yet — this fills in as you train.</div>';
+  document.getElementById("muscleBars").innerHTML=html;
+}
+function drawYear(hist){
+  const y=new Date().getFullYear(); const months=Array(12).fill(0); const dm={};
+  hist.forEach(h=>{const d=parseD(h.date); if(d.getFullYear()===y) dm[h.date]=d.getMonth();});
+  Object.values(dm).forEach(m=>months[m]++);
+  const max=Math.max(1,...months); const L=["J","F","M","A","M","J","J","A","S","O","N","D"];
+  const bars=months.map((v,i)=>`<div class="yb"><div class="yb-t"><div class="yb-f" style="height:${Math.round(v/max*100)}%"></div></div><div class="yb-l">${L[i]}</div></div>`).join("");
+  const tot=Object.values(dm).length;
+  document.getElementById("yearChart").innerHTML=`<div class="ybars">${bars}</div><div class="muted" style="text-align:center;margin-top:8px">${tot} session${tot===1?"":"s"} in ${y}</div>`;
+}
+function drawSessions(hist){
+  const byDate={}; hist.forEach(h=>{(byDate[h.date]=byDate[h.date]||[]).push(h);});
+  const dates=Object.keys(byDate).sort((a,b)=>parseD(b)-parseD(a)).slice(0,8);
+  if(!dates.length){ document.getElementById("sessionList").innerHTML='<div class="muted">Your saved sessions will be listed here, newest first.</div>'; return; }
+  document.getElementById("sessionList").innerHTML=dates.map(dt=>{
+    const rows=byDate[dt]; const routines=[...new Set(rows.map(r=>r.routine))].join(", ");
+    const d=parseD(dt); const lbl=d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+    return `<div class="srow" data-date="${dt}" data-routine="${rows[0].routine}"><div><div class="sd">${lbl}</div><div class="muted" style="font-size:11px">${routines}</div></div><div class="sc">${rows.length} sets ›</div></div>`;
+  }).join("");
+  if(!demoMode) document.querySelectorAll("#sessionList .srow").forEach(el=>{ el.onclick=()=>jumpToDay(el.dataset.date,el.dataset.routine); });
+}
+
+function renderStats(){
+  const reg=computeRegions();
+  const hist=activeHistory();
+  document.getElementById("bodyWrap").innerHTML=drawBody(reg);
+  const dates=new Set(hist.map(h=>h.date));
+  const today=d0(new Date());
+  const weekAgo=new Date(today); weekAgo.setDate(today.getDate()-6);
+  const weekCount=new Set(hist.filter(h=>parseD(h.date)>=weekAgo).map(h=>h.date)).size;
+  let most=null,neg=null;
+  for(const rk in reg){
+    if(reg[rk].count>0&&(!most||reg[rk].count>reg[most].count)) most=rk;
+    const dv=reg[rk].days==null?1e9:reg[rk].days;
+    const ndv=neg==null?-1:(reg[neg].days==null?1e9:reg[neg].days);
+    if(dv>ndv) neg=rk;
+  }
+  const card=(n,l,c)=>`<div class="scard"><div class="sn" style="color:${c||'#f4f6f5'}">${n}</div><div class="sl">${l}</div></div>`;
+  document.getElementById("scards").innerHTML=
+    card(dates.size,"sessions logged")+
+    card(weekCount,"this week")+
+    card(most?REGIONS[most].name:"—","most worked",most?SCOL.fresh:null)+
+    card(neg?REGIONS[neg].name:"—","most neglected",neg?SCOL.neg:null);
+  let reco;
+  if(dates.size===0){
+    reco=`<div class="muted">Log a few sessions and your next-up suggestion appears here. The body map above stays grey until then.</div>`;
+  } else {
+    const target=neg;
+    const dtxt=reg[target].days==null?"not yet logged":reg[target].days+" days ago";
+    let rname=null; const nm=nameMuscleMap();
+    for(const k in state.routines){
+      const hit=state.routines[k].exercises.some(e=>(M2R[e.muscle]||[]).includes(target));
+      if(hit){ rname=state.routines[k].name; break; }
+    }
+    reco=`<div class="reco-big">${REGIONS[target].name}</div>
+      <div class="muted">Last worked: ${dtxt}. It's your most neglected area${rname?` — your <b style="color:#f4f6f5">${rname}</b> routine covers it`:""}.</div>`;
+  }
+  document.getElementById("reco").innerHTML=reco;
+  drawCalendar(hist);
+  drawMuscleBars(reg);
+  drawYear(hist);
+  drawSessions(hist);
+  document.getElementById("demoBtn").textContent=demoMode?"Show my real data":"Preview with sample data";
+  document.getElementById("demoBtn").classList.toggle("on",demoMode);
+}
+
+function drawCalendar(hist){
+  const days=new Set();
+  const now=new Date(),y=now.getFullYear(),mo=now.getMonth();
+  hist.forEach(h=>{ const d=parseD(h.date); if(d.getFullYear()===y&&d.getMonth()===mo) days.add(d.getDate()); });
+  document.getElementById("calMonth").textContent=now.toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+  const first=new Date(y,mo,1); let startW=(first.getDay()+6)%7;
+  const total=new Date(y,mo+1,0).getDate();
+  const wd=["M","T","W","T","F","S","S"];
+  let html='<div class="cal-grid">'+wd.map(d=>`<div class="cal-wd">${d}</div>`).join("");
+  for(let i=0;i<startW;i++) html+='<div></div>';
+  for(let d=1;d<=total;d++){
+    const on=days.has(d),isToday=(d===now.getDate());
+    html+=`<div class="cal-d${on?' cal-on':''}${isToday?' cal-today':''}">${d}</div>`;
+  }
+  html+='</div>';
+  document.getElementById("cal").innerHTML=html;
+}
+
+const DEMO_HISTORY=(function(){
+  const rows=[]; const today=new Date();
+  function add(daysBack,muscle,exercise,reps,kg){
+    const d=new Date(today); d.setDate(today.getDate()-daysBack);
+    const ds=("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear();
+    rows.push({date:ds,routine:"demo",exercise,muscle,detail:"",reps,kg});
+  }
+  [18,11,4].forEach(db=>{ add(db,"Quads","Leg press",8,80); add(db,"Hamstrings","Seated leg curl",10,20); add(db,"Glutes","Cable hip abduction",12,10); });
+  [16,9,3].forEach(db=>{ add(db,"Chest","Barbell Bench Press",5,70); add(db,"Triceps","Close-grip Bench",5,70); });
+  [13,7].forEach(db=>{ add(db,"Core","Air Bike",25,0); });
+  add(20,"Back","Rocky Pull-Up Pulldown",8,0);
+  return rows;
+})();
+
+function switchView(v){
+  state.view=v;
+  const logEls=[document.getElementById('tabs'),document.querySelector('.summary'),
+    document.getElementById('content'),document.getElementById('addEx'),document.querySelector('.bar')];
+  const sv=document.getElementById('statsView');
+  if(v==='stats'){ logEls.forEach(e=>e&&(e.style.display='none')); sv.style.display='block'; renderStats(); }
+  else { logEls.forEach(e=>e&&(e.style.display='')); sv.style.display='none'; }
+  document.getElementById('tabLog').classList.toggle('on',v==='log');
+  document.getElementById('tabStats').classList.toggle('on',v==='stats');
+}
+document.getElementById('tabLog').onclick=()=>switchView('log');
+document.getElementById('tabStats').onclick=()=>switchView('stats');
+document.getElementById('demoBtn').onclick=()=>{ demoMode=!demoMode; renderStats(); };
+
+load();
+</script>
+</body>
+</html>

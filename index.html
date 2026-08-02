@@ -182,6 +182,27 @@
   .pin-key{padding:18px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:22px;font-weight:800;cursor:pointer;font-family:inherit;transition:.1s;}
   .pin-key:active,.pin-key:focus{background:var(--card2);outline:none;}
   .pin-key:disabled{opacity:.35;cursor:default;}
+
+  /* exercise picker */
+  .ep-sheet{max-height:92vh;}
+  .ep-search{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--text);font-size:15px;font-weight:700;font-family:inherit;margin-bottom:10px;outline:none;}
+  .ep-search::placeholder{color:var(--muted);}
+  .ep-cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none;}
+  .ep-cats::-webkit-scrollbar{display:none;}
+  .ep-cat{flex:0 0 auto;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;}
+  .ep-cat.on{background:var(--green);color:#06210f;border-color:var(--green);}
+  .ep-list{max-height:52vh;overflow-y:auto;margin:0 -18px;padding:0 18px;}
+  .ep-item{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-top:1px solid var(--line);cursor:pointer;}
+  .ep-item:first-child{border-top:0;}
+  .ep-item:active{opacity:.6;}
+  .ep-iname{font-size:15px;font-weight:700;}
+  .ep-imuscle{font-size:12px;color:var(--muted);margin-top:2px;}
+  .ep-add{color:var(--green);font-size:22px;line-height:1;}
+
+  /* grip picker */
+  .grip-opts{display:flex;flex-direction:column;gap:10px;margin-top:14px;}
+  .grip-opt{padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:15px;font-weight:800;text-align:left;cursor:pointer;font-family:inherit;}
+  .grip-opt:active{opacity:.6;}
 </style>
 </head>
 <body>
@@ -280,6 +301,28 @@
     <div class="row2">
       <button class="btn btn-main" id="restoreBtn">Restore</button>
       <button class="btn btn-ghost" id="closeBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="exPickerModal">
+  <div class="sheet ep-sheet">
+    <h3>Add Exercise</h3>
+    <input class="ep-search" id="epSearch" placeholder="Search 150+ exercises…" autocomplete="off" autocorrect="off">
+    <div class="ep-cats" id="epCats"></div>
+    <div class="ep-list" id="epList"></div>
+    <div class="row2" style="margin-top:12px;">
+      <button class="btn btn-ghost" id="epClose">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="gripPickerModal">
+  <div class="sheet">
+    <h3>Select grip for this set</h3>
+    <div class="grip-opts" id="gripOpts"></div>
+    <div class="row2" style="margin-top:14px;">
+      <button class="btn btn-ghost" id="gripCancel">Cancel</button>
     </div>
   </div>
 </div>
@@ -486,6 +529,163 @@ const ICONS = {
     <circle cx="17" cy="8" r="2.3" fill="currentColor" stroke="none"/><circle cx="23" cy="8" r="2.3" fill="currentColor" stroke="none"/>
     <line x1="9" y1="17.5" x2="31" y2="17.5" stroke-width="2"/></svg>`
 };
+
+// ---- exercise library ----
+const EXERCISE_DB=[
+  {name:"Barbell Bench Press",muscle:"Chest"},
+  {name:"Incline Barbell Press",muscle:"Chest"},
+  {name:"Decline Barbell Press",muscle:"Chest"},
+  {name:"Dumbbell Bench Press",muscle:"Chest"},
+  {name:"Incline Dumbbell Press",muscle:"Chest"},
+  {name:"Decline Dumbbell Press",muscle:"Chest"},
+  {name:"Dumbbell Flyes",muscle:"Chest"},
+  {name:"Incline Dumbbell Flyes",muscle:"Chest"},
+  {name:"Cable Crossover",muscle:"Chest"},
+  {name:"Cable Flyes",muscle:"Chest"},
+  {name:"Pec Deck",muscle:"Chest"},
+  {name:"Machine Chest Press",muscle:"Chest"},
+  {name:"Smith Machine Bench Press",muscle:"Chest"},
+  {name:"Push-up",muscle:"Chest"},
+  {name:"Wide Hand Push Up",muscle:"Chest"},
+  {name:"Decline Push-up",muscle:"Chest"},
+  {name:"Chest Dips",muscle:"Chest"},
+  {name:"Pull-up",muscle:"Back"},
+  {name:"Chin-up",muscle:"Back"},
+  {name:"Rocky Pull-Up Pulldown",muscle:"Back"},
+  {name:"Lat Pulldown",muscle:"Back"},
+  {name:"Close-grip Pulldown",muscle:"Back"},
+  {name:"Wide-grip Pulldown",muscle:"Back"},
+  {name:"Seated Cable Row",muscle:"Back"},
+  {name:"Single-arm Cable Row",muscle:"Back"},
+  {name:"Bent-over Barbell Row",muscle:"Back"},
+  {name:"Dumbbell Row",muscle:"Back"},
+  {name:"T-Bar Row",muscle:"Back"},
+  {name:"Chest-supported Row",muscle:"Back"},
+  {name:"Straight-arm Pulldown",muscle:"Back"},
+  {name:"Pull-over",muscle:"Back"},
+  {name:"Deadlift",muscle:"Back"},
+  {name:"Rack Pull",muscle:"Back"},
+  {name:"Shrugs",muscle:"Back"},
+  {name:"Face Pull",muscle:"Shoulders"},
+  {name:"Barbell Overhead Press",muscle:"Shoulders"},
+  {name:"Dumbbell Shoulder Press",muscle:"Shoulders"},
+  {name:"Arnold Press",muscle:"Shoulders"},
+  {name:"Lateral Raise",muscle:"Shoulders"},
+  {name:"Dumbbell Lateral Raise",muscle:"Shoulders"},
+  {name:"Cable Lateral Raise",muscle:"Shoulders"},
+  {name:"Front Raise",muscle:"Shoulders"},
+  {name:"Rear Delt Flyes",muscle:"Shoulders"},
+  {name:"Upright Row",muscle:"Shoulders"},
+  {name:"Machine Shoulder Press",muscle:"Shoulders"},
+  {name:"Push Press",muscle:"Shoulders"},
+  {name:"Bradford Press",muscle:"Shoulders"},
+  {name:"Barbell Curl",muscle:"Biceps"},
+  {name:"Dumbbell Curl",muscle:"Biceps"},
+  {name:"Hammer Curl",muscle:"Biceps"},
+  {name:"Concentration Curl",muscle:"Biceps"},
+  {name:"Cable Curl",muscle:"Biceps"},
+  {name:"EZ Bar Curl",muscle:"Biceps"},
+  {name:"Incline Dumbbell Curl",muscle:"Biceps"},
+  {name:"Preacher Curl",muscle:"Biceps"},
+  {name:"Spider Curl",muscle:"Biceps"},
+  {name:"Reverse Curl",muscle:"Biceps"},
+  {name:"Machine Curl",muscle:"Biceps"},
+  {name:"Tricep Pushdown",muscle:"Triceps"},
+  {name:"Rope Pushdown",muscle:"Triceps"},
+  {name:"Skull Crusher",muscle:"Triceps"},
+  {name:"Overhead Tricep Extension",muscle:"Triceps"},
+  {name:"Single-arm Overhead Extension",muscle:"Triceps"},
+  {name:"Cable Overhead Extension",muscle:"Triceps"},
+  {name:"Tricep Kickback",muscle:"Triceps"},
+  {name:"Tricep Dips",muscle:"Triceps"},
+  {name:"Close-grip Bench Press",muscle:"Triceps"},
+  {name:"Diamond Push-up",muscle:"Triceps"},
+  {name:"Barbell Squat",muscle:"Legs"},
+  {name:"Front Squat",muscle:"Legs"},
+  {name:"Goblet Squat",muscle:"Legs"},
+  {name:"Kettlebell Goblet Squat",muscle:"Legs"},
+  {name:"Sumo Squat",muscle:"Legs"},
+  {name:"Hack Squat",muscle:"Legs"},
+  {name:"Leg Press",muscle:"Legs"},
+  {name:"Lunges",muscle:"Legs"},
+  {name:"Walking Lunges",muscle:"Legs"},
+  {name:"Reverse Lunges",muscle:"Legs"},
+  {name:"Lateral Lunge",muscle:"Legs"},
+  {name:"Lunge sideways with medicine ball",muscle:"Legs"},
+  {name:"Split Squat",muscle:"Legs"},
+  {name:"Split squat with dumbbells",muscle:"Legs"},
+  {name:"Bulgarian Split Squat",muscle:"Legs"},
+  {name:"Step-up",muscle:"Legs"},
+  {name:"Step up + press with knee raise",muscle:"Legs"},
+  {name:"Resisted static lunge",muscle:"Legs"},
+  {name:"Single-leg stand, running arms",muscle:"Legs"},
+  {name:"Lying Scissor Kick",muscle:"Legs"},
+  {name:"Kettlebell Swing",muscle:"Legs"},
+  {name:"Romanian Deadlift",muscle:"Hamstrings"},
+  {name:"Stiff-leg Deadlift",muscle:"Hamstrings"},
+  {name:"Leg Curl",muscle:"Hamstrings"},
+  {name:"Seated leg curl",muscle:"Hamstrings"},
+  {name:"Lying Leg Curl",muscle:"Hamstrings"},
+  {name:"Leg Extension",muscle:"Quads"},
+  {name:"Knee extension single leg",muscle:"Quads"},
+  {name:"Resisted knee extension in stand",muscle:"Quads"},
+  {name:"Sissy Squat",muscle:"Quads"},
+  {name:"Calf Raise",muscle:"Legs"},
+  {name:"Seated Calf Raise",muscle:"Legs"},
+  {name:"Hip Thrust",muscle:"Glutes"},
+  {name:"Glute Bridge",muscle:"Glutes"},
+  {name:"Cable Kickback",muscle:"Glutes"},
+  {name:"Cable hip abduction",muscle:"Glutes"},
+  {name:"Hip Abduction Machine",muscle:"Glutes"},
+  {name:"Side plank + hip abduction",muscle:"Glutes"},
+  {name:"Donkey Kicks",muscle:"Glutes"},
+  {name:"Fire Hydrants",muscle:"Glutes"},
+  {name:"Side-lying Abduction",muscle:"Glutes"},
+  {name:"Resisted Hip Abduction",muscle:"Glutes"},
+  {name:"Plank",muscle:"Core"},
+  {name:"Front Plank",muscle:"Core"},
+  {name:"Side Plank",muscle:"Core"},
+  {name:"Crunch",muscle:"Core"},
+  {name:"Air Twisting Crunch",muscle:"Core"},
+  {name:"Oblique Crunches Floor",muscle:"Core"},
+  {name:"Air Bike",muscle:"Core"},
+  {name:"Bicycle Crunch",muscle:"Core"},
+  {name:"Bicycles (fwd + reverse)",muscle:"Core"},
+  {name:"Russian Twist",muscle:"Core"},
+  {name:"Mason Twist",muscle:"Core"},
+  {name:"Leg Raise",muscle:"Core"},
+  {name:"Hanging Leg Raise",muscle:"Core"},
+  {name:"Crunch (leg raise)",muscle:"Core"},
+  {name:"Dead Bug",muscle:"Core"},
+  {name:"Cable Crunch",muscle:"Core"},
+  {name:"Ab Wheel Rollout",muscle:"Core"},
+  {name:"Mountain Climbers",muscle:"Core"},
+  {name:"V-Up / Roll-Up",muscle:"Core"},
+  {name:"Toe Touches",muscle:"Core"},
+  {name:"Sit-up",muscle:"Core"},
+  {name:"Hollow Hold",muscle:"Core"},
+  {name:"Crunchy Frog",muscle:"Core"},
+  {name:"Wide / Cross-Leg Sit-ups",muscle:"Core"},
+  {name:"Fifer Scissors",muscle:"Core"},
+  {name:"Hip Rock & Raise",muscle:"Core"},
+  {name:"Pulse-Ups (Heels to Heaven)",muscle:"Core"},
+  {name:"Oblique V-Ups",muscle:"Core"},
+  {name:"Leg Climbs",muscle:"Core"},
+  {name:"In & Outs",muscle:"Core"},
+  {name:"Kettlebell Sit-up",muscle:"Core"},
+  {name:"V-Up",muscle:"Core"},
+];
+
+const EP_CATS=[
+  {label:"All",fn:()=>true},
+  {label:"Chest",fn:e=>e.muscle==="Chest"},
+  {label:"Back",fn:e=>e.muscle==="Back"},
+  {label:"Shoulders",fn:e=>e.muscle==="Shoulders"},
+  {label:"Arms",fn:e=>e.muscle==="Biceps"||e.muscle==="Triceps"},
+  {label:"Legs",fn:e=>["Legs","Hamstrings","Quads"].includes(e.muscle)},
+  {label:"Glutes",fn:e=>e.muscle==="Glutes"},
+  {label:"Core",fn:e=>e.muscle==="Core"},
+];
 
 // ---- default routines ----
 const DEFAULTS = {
@@ -785,12 +985,39 @@ function render(){
       sets.appendChild(row);
     });
     const addS=document.createElement("div"); addS.className="addset"; addS.textContent="+ Add set";
-    addS.onclick=()=>{
-      const last=ex.sets[ex.sets.length-1];
-      if(last&&last.time!==undefined){ ex.sets.push({time:last.time,done:false}); }
-      else { const l=last||{reps:8,kg:0}; ex.sets.push({reps:l.reps,kg:l.kg,done:false}); }
-      save();render();
-    };
+    addS.onclick=(()=>{
+      const capturedEx=ex;
+      return ()=>{
+        const last=capturedEx.sets[capturedEx.sets.length-1];
+        if(last&&last.time!==undefined){ capturedEx.sets.push({time:last.time,done:false}); save();render(); return; }
+        const grippedSets=capturedEx.sets.filter(s=>s.label);
+        if(grippedSets.length){
+          const uniqueGrips=[...new Map(grippedSets.map(s=>[s.label,s])).values()];
+          const modal=document.getElementById("gripPickerModal");
+          const opts=document.getElementById("gripOpts");
+          opts.innerHTML="";
+          uniqueGrips.forEach(gs=>{
+            const b=document.createElement("button"); b.className="grip-opt";
+            b.innerHTML=(ICONS[gs.grip]||"")+"<span style='margin-left:8px'>"+gs.label+"</span>";
+            b.onclick=()=>{
+              capturedEx.sets.push({label:gs.label,grip:gs.grip,reps:last?last.reps:5,kg:last?last.kg:0,done:false});
+              modal.classList.remove("show"); save();render();
+            };
+            opts.appendChild(b);
+          });
+          const b2=document.createElement("button"); b2.className="grip-opt";
+          b2.textContent="Standard (no grip label)";
+          b2.onclick=()=>{
+            capturedEx.sets.push({reps:last?last.reps:8,kg:last?last.kg:0,done:false});
+            modal.classList.remove("show"); save();render();
+          };
+          opts.appendChild(b2);
+          modal.classList.add("show");
+        } else {
+          const l=last||{reps:8,kg:0}; capturedEx.sets.push({reps:l.reps,kg:l.kg,done:false}); save();render();
+        }
+      };
+    })();
     sets.appendChild(addS);
     card.appendChild(sets);
     c.appendChild(card);
@@ -819,11 +1046,53 @@ function toast(msg){
   setTimeout(()=>t.classList.remove("show"),1600);
 }
 
+// ---- exercise picker ----
+let epActiveCat=0;
+function epFilter(){
+  const q=document.getElementById("epSearch").value.trim().toLowerCase();
+  const catFn=EP_CATS[epActiveCat].fn;
+  return EXERCISE_DB.filter(e=>catFn(e)&&(!q||e.name.toLowerCase().includes(q)||e.muscle.toLowerCase().includes(q)));
+}
+function epRender(){
+  const list=document.getElementById("epList");
+  const items=epFilter();
+  if(!items.length){ list.innerHTML='<div class="empty">No exercises found</div>'; return; }
+  list.innerHTML="";
+  items.forEach(e=>{
+    const row=document.createElement("div"); row.className="ep-item";
+    row.innerHTML=`<div><div class="ep-iname">${e.name}</div><div class="ep-imuscle">${e.muscle}</div></div><div class="ep-add">+</div>`;
+    row.onclick=()=>{
+      curRoutine().exercises.push({name:e.name,muscle:e.muscle,sets:[{reps:8,kg:0,done:false}]});
+      document.getElementById("exPickerModal").classList.remove("show");
+      save();render();
+    };
+    list.appendChild(row);
+  });
+}
+function openExPicker(){
+  epActiveCat=0;
+  document.getElementById("epSearch").value="";
+  const cats=document.getElementById("epCats");
+  cats.innerHTML="";
+  EP_CATS.forEach((c,i)=>{
+    const b=document.createElement("button"); b.className="ep-cat"+(i===0?" on":""); b.textContent=c.label;
+    b.onclick=()=>{
+      epActiveCat=i;
+      cats.querySelectorAll(".ep-cat").forEach((x,j)=>x.classList.toggle("on",j===i));
+      epRender();
+    };
+    cats.appendChild(b);
+  });
+  epRender();
+  document.getElementById("exPickerModal").classList.add("show");
+  setTimeout(()=>document.getElementById("epSearch").focus(),100);
+}
+document.getElementById("epSearch").oninput=epRender;
+document.getElementById("epClose").onclick=()=>document.getElementById("exPickerModal").classList.remove("show");
+document.getElementById("gripCancel").onclick=()=>document.getElementById("gripPickerModal").classList.remove("show");
+
 document.getElementById("addEx").onclick=()=>{
-  const name=prompt("Exercise name?"); if(!name)return;
-  const muscle=prompt("Muscle group? (optional)")||"";
-  curRoutine().exercises.push({name,muscle,sets:[{reps:8,kg:0,done:false}]});
-  save();render();
+  openExPicker();
 };
 
 document.getElementById("saveBtn").onclick=()=>{
@@ -894,13 +1163,18 @@ document.getElementById("restoreBtn").onclick=async()=>{
   document.getElementById("modal").classList.remove("show");
 };
 document.getElementById("driveSyncNowBtn").onclick=()=>driveSync(true);
+["modal","exPickerModal","gripPickerModal"].forEach(id=>{
+  const el=document.getElementById(id);
+  if(el) el.onclick=e=>{ if(e.target===el) el.classList.remove("show"); };
+});
 
 /* ===== STATS MODULE ===== */
 const SCOL={fresh:"#22c55e",ok:"#84cc16",stale:"#f59e0b",neg:"#ef4444",none:"#4b5563"};
 const M2R={
   "Back":["back"],"Chest":["chest"],"Triceps":["arms"],"Chest / Triceps":["chest","arms"],
   "Core":["abs"],"Legs":["quads","hams"],"Glutes":["glutes"],"Quads":["quads"],
-  "Hamstrings":["hams"],"Balance":["quads"]
+  "Hamstrings":["hams"],"Balance":["quads"],
+  "Biceps":["arms"],"Shoulders":["back"],"Rear Delts":["back"]
 };
 const REGIONS={
   chest:{name:"Chest",mx:110,my:70,lx:70,ly:70,side:"front",anchor:"end"},

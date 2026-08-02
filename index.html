@@ -203,6 +203,20 @@
   .grip-opts{display:flex;flex-direction:column;gap:10px;margin-top:14px;}
   .grip-opt{padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:15px;font-weight:800;text-align:left;cursor:pointer;font-family:inherit;}
   .grip-opt:active{opacity:.6;}
+
+  /* routine manager */
+  .tab-add{flex:0 0 auto;padding:9px 14px;border-radius:999px;background:var(--card);color:var(--green);font-size:18px;font-weight:800;border:1px solid var(--line);cursor:pointer;line-height:1;}
+  .rm-list{display:flex;flex-direction:column;gap:8px;margin:14px 0;}
+  .rm-row{display:flex;align-items:center;justify-content:space-between;padding:13px 14px;background:var(--card2);border-radius:12px;border:1px solid var(--line);}
+  .rm-name{font-size:15px;font-weight:700;}
+  .rm-copy{padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--green);font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;}
+  .rm-copy:active{opacity:.6;}
+  .rm-input{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--text);font-size:16px;font-weight:700;font-family:inherit;margin:12px 0;outline:none;}
+  .rm-input::placeholder{color:var(--muted);}
+  .rm-opts{display:flex;flex-direction:column;gap:10px;margin:14px 0;}
+  .rm-opt{padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:15px;font-weight:800;text-align:left;cursor:pointer;font-family:inherit;}
+  .rm-opt:active{opacity:.6;}
+  .rm-opt.danger{color:#ef4444;}
 </style>
 </head>
 <body>
@@ -325,6 +339,14 @@
       <button class="btn btn-ghost" id="gripCancel">Cancel</button>
     </div>
   </div>
+</div>
+
+<div class="modal" id="routineManagerModal">
+  <div class="sheet" id="routineManagerSheet"></div>
+</div>
+
+<div class="modal" id="routineOptionsModal">
+  <div class="sheet" id="routineOptionsSheet"></div>
 </div>
 
 <script>
@@ -904,6 +926,114 @@ function jumpToDay(ddmmyyyy, routineName){
   switchView("log"); render();
 }
 
+function slugify(name){ return name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""); }
+function uniqueKey(base){
+  let k=slugify(base)||"routine"; let i=1;
+  while(state.routines[k]) k=slugify(base)+"-"+(i++);
+  return k;
+}
+
+function openRoutineManager(){
+  const sheet=document.getElementById("routineManagerSheet");
+  sheet.innerHTML=`<h3>Manage Routines</h3>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:4px;">Tap a routine to copy it, or create a new one.</p>
+    <div class="rm-list">${Object.keys(state.routines).map(k=>`
+      <div class="rm-row">
+        <div class="rm-name">${state.routines[k].name}</div>
+        <button class="rm-copy" data-k="${k}">Duplicate</button>
+      </div>`).join("")}
+    </div>
+    <div class="row2">
+      <button class="btn btn-main" id="rmNewBtn">+ New routine</button>
+      <button class="btn btn-ghost" id="rmClose">Cancel</button>
+    </div>`;
+  sheet.querySelectorAll(".rm-copy").forEach(btn=>{
+    btn.onclick=()=>{ duplicateRoutine(btn.dataset.k); };
+  });
+  sheet.querySelector("#rmNewBtn").onclick=newRoutinePrompt;
+  sheet.querySelector("#rmClose").onclick=()=>document.getElementById("routineManagerModal").classList.remove("show");
+  document.getElementById("routineManagerModal").classList.add("show");
+}
+
+function newRoutinePrompt(){
+  const sheet=document.getElementById("routineManagerSheet");
+  sheet.innerHTML=`<h3>New Routine</h3>
+    <input class="rm-input" id="rmNameInput" placeholder="e.g. Pull day, Cardio…" autocorrect="off">
+    <div class="row2">
+      <button class="btn btn-main" id="rmCreateBtn">Create</button>
+      <button class="btn btn-ghost" id="rmBackBtn">Back</button>
+    </div>`;
+  const inp=sheet.querySelector("#rmNameInput");
+  sheet.querySelector("#rmCreateBtn").onclick=()=>{
+    const name=inp.value.trim(); if(!name){ inp.focus(); return; }
+    const k=uniqueKey(name);
+    state.routines[k]={name,exercises:[]};
+    state.active=k;
+    document.getElementById("routineManagerModal").classList.remove("show");
+    save();render();
+    toast("Routine created ✓");
+  };
+  sheet.querySelector("#rmBackBtn").onclick=openRoutineManager;
+  setTimeout(()=>inp.focus(),100);
+}
+
+function duplicateRoutine(srcKey){
+  const src=state.routines[srcKey];
+  const sheet=document.getElementById("routineManagerSheet");
+  sheet.innerHTML=`<h3>Duplicate "${src.name}"</h3>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:4px;">Give the copy a new name.</p>
+    <input class="rm-input" id="rmDupInput" value="${src.name} copy" autocorrect="off">
+    <div class="row2">
+      <button class="btn btn-main" id="rmDupBtn">Duplicate</button>
+      <button class="btn btn-ghost" id="rmDupBack">Back</button>
+    </div>`;
+  const inp=sheet.querySelector("#rmDupInput");
+  inp.select();
+  sheet.querySelector("#rmDupBtn").onclick=()=>{
+    const name=inp.value.trim(); if(!name){ inp.focus(); return; }
+    const k=uniqueKey(name);
+    state.routines[k]=JSON.parse(JSON.stringify({...src,name}));
+    state.active=k;
+    document.getElementById("routineManagerModal").classList.remove("show");
+    save();render();
+    toast("Routine duplicated ✓");
+  };
+  sheet.querySelector("#rmDupBack").onclick=openRoutineManager;
+  setTimeout(()=>inp.focus(),100);
+}
+
+function openRoutineOptions(k){
+  const rt=state.routines[k];
+  const sheet=document.getElementById("routineOptionsSheet");
+  const canDelete=Object.keys(state.routines).length>1;
+  sheet.innerHTML=`<h3>"${rt.name}"</h3>
+    <div class="rm-opts">
+      <button class="rm-opt" id="roRename">Rename</button>
+      <button class="rm-opt" id="roDup">Duplicate</button>
+      ${canDelete?`<button class="rm-opt danger" id="roDelete">Delete routine</button>`:""}
+    </div>
+    <div class="row2"><button class="btn btn-ghost" id="roCancel">Cancel</button></div>`;
+  sheet.querySelector("#roRename").onclick=()=>{
+    document.getElementById("routineOptionsModal").classList.remove("show");
+    const name=prompt("New name for this routine:",rt.name);
+    if(!name||!name.trim()) return;
+    rt.name=name.trim(); save();render(); toast("Renamed ✓");
+  };
+  sheet.querySelector("#roDup").onclick=()=>{
+    document.getElementById("routineOptionsModal").classList.remove("show");
+    openRoutineManager(); duplicateRoutine(k);
+  };
+  if(canDelete) sheet.querySelector("#roDelete").onclick=()=>{
+    if(!confirm(`Delete "${rt.name}"? This removes the routine but keeps your history.`)) return;
+    delete state.routines[k];
+    if(state.active===k) state.active=Object.keys(state.routines)[0];
+    document.getElementById("routineOptionsModal").classList.remove("show");
+    save();render(); toast("Routine deleted");
+  };
+  sheet.querySelector("#roCancel").onclick=()=>document.getElementById("routineOptionsModal").classList.remove("show");
+  document.getElementById("routineOptionsModal").classList.add("show");
+}
+
 function render(){
   const tabs=document.getElementById("tabs"); tabs.innerHTML="";
   Object.keys(state.routines).forEach(k=>{
@@ -911,8 +1041,15 @@ function render(){
     t.className="tab"+(k===state.active?" active":"");
     t.textContent=state.routines[k].name;
     t.onclick=()=>{state.active=k;save();render();};
+    let lpt;
+    t.addEventListener("touchstart",()=>{ lpt=setTimeout(()=>openRoutineOptions(k),500); },{passive:true});
+    t.addEventListener("touchend",()=>clearTimeout(lpt));
+    t.addEventListener("touchmove",()=>clearTimeout(lpt));
     tabs.appendChild(t);
   });
+  const add=document.createElement("div"); add.className="tab-add"; add.textContent="+";
+  add.onclick=openRoutineManager;
+  tabs.appendChild(add);
 
   const c=document.getElementById("content"); c.innerHTML="";
   const rt=curRoutine();
@@ -1163,7 +1300,7 @@ document.getElementById("restoreBtn").onclick=async()=>{
   document.getElementById("modal").classList.remove("show");
 };
 document.getElementById("driveSyncNowBtn").onclick=()=>driveSync(true);
-["modal","exPickerModal","gripPickerModal"].forEach(id=>{
+["modal","exPickerModal","gripPickerModal","routineManagerModal","routineOptionsModal"].forEach(id=>{
   const el=document.getElementById(id);
   if(el) el.onclick=e=>{ if(e.target===el) el.classList.remove("show"); };
 });

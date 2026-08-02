@@ -345,6 +345,7 @@ let accessToken = null;
 let driveFileId = null;
 let tokenClient = null;
 let driveSyncing = false;
+let driveCheckComplete = false;
 
 function setDriveStatus(mode, msg){
   const el=document.getElementById("driveStatus");
@@ -407,6 +408,7 @@ async function findDriveFile(){
 async function driveSync(manual){
   if(!accessToken){ if(tokenClient) tokenClient.requestAccessToken(); return; }
   if(driveSyncing){ if(manual) toast("Already syncing…"); return; }
+  if(!driveCheckComplete && !(state.history && state.history.length)){ return; }
   driveSyncing=true;
   setDriveStatus("syncing","&#x2601;&#xFE0F; Syncing to Google Drive…");
   try{
@@ -470,6 +472,7 @@ async function driveCheckAndMaybeRestore(){
   } catch(e){
     if(e.message!=="token_expired") setDriveStatus("warn","&#x26A0;&#xFE0F; Couldn't check Google Drive — tap to retry");
   }
+  driveCheckComplete = true;
 }
 
 // simple grip illustrations

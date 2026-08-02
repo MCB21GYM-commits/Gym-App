@@ -176,9 +176,40 @@
   .seg{opacity:.55;} .seg.on{opacity:1;border-color:var(--green);color:var(--green);}
   .persist.syncing{background:rgba(125,133,128,.15);color:var(--muted);}
   #driveStatus{cursor:pointer;}
+
+  #pinOverlay{position:fixed;inset:0;background:var(--bg);z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;}
+  .pin-dot{width:14px;height:14px;border-radius:50%;background:var(--line);transition:.15s;}
+  .pin-key{padding:18px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:22px;font-weight:800;cursor:pointer;font-family:inherit;transition:.1s;}
+  .pin-key:active,.pin-key:focus{background:var(--card2);outline:none;}
+  .pin-key:disabled{opacity:.35;cursor:default;}
 </style>
 </head>
 <body>
+<div id="pinOverlay">
+  <div style="font-size:32px;margin-bottom:8px;">🏋️</div>
+  <div style="font-size:20px;font-weight:800;color:var(--text);margin-bottom:8px;">Workout Log</div>
+  <div id="pinMsg" style="font-size:13px;color:var(--muted);font-weight:700;text-align:center;margin-bottom:28px;min-height:18px;"></div>
+  <div style="display:flex;gap:16px;margin-bottom:36px;">
+    <div class="pin-dot" id="pd0"></div>
+    <div class="pin-dot" id="pd1"></div>
+    <div class="pin-dot" id="pd2"></div>
+    <div class="pin-dot" id="pd3"></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:228px;">
+    <button class="pin-key" onclick="pinDigit('1')">1</button>
+    <button class="pin-key" onclick="pinDigit('2')">2</button>
+    <button class="pin-key" onclick="pinDigit('3')">3</button>
+    <button class="pin-key" onclick="pinDigit('4')">4</button>
+    <button class="pin-key" onclick="pinDigit('5')">5</button>
+    <button class="pin-key" onclick="pinDigit('6')">6</button>
+    <button class="pin-key" onclick="pinDigit('7')">7</button>
+    <button class="pin-key" onclick="pinDigit('8')">8</button>
+    <button class="pin-key" onclick="pinDigit('9')">9</button>
+    <div></div>
+    <button class="pin-key" onclick="pinDigit('0')">0</button>
+    <button class="pin-key" onclick="pinBack()">⌫</button>
+  </div>
+</div>
 <header>
   <div class="plan">My Workout Plan</div>
   <div class="date" id="todayLbl"></div>
@@ -254,6 +285,57 @@
 </div>
 
 <script>
+// ===== PIN lock =====
+const PIN_KEY='gym_pin_h';
+const PIN_SALT='gym-mcb-v1';
+let pinBuf='', pinMode='unlock', pinHash1='', pinTries=0;
+
+async function sha256(s){
+  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+function pinDots(n){ for(let i=0;i<4;i++) document.getElementById('pd'+i).style.background=i<n?'#22c55e':'var(--line)'; }
+function pinMsg(t,c){ const el=document.getElementById('pinMsg'); el.textContent=t; el.style.color=c||'var(--muted)'; }
+function pinBack(){ pinBuf=pinBuf.slice(0,-1); pinDots(pinBuf.length); }
+
+async function pinDigit(d){
+  if(pinBuf.length>=4) return;
+  pinBuf+=d; pinDots(pinBuf.length);
+  if(pinBuf.length<4) return;
+  const h=await sha256(PIN_SALT+pinBuf);
+  pinBuf=''; setTimeout(()=>pinDots(0),120);
+
+  if(pinMode==='setup1'){
+    pinHash1=h; pinMode='setup2'; pinMsg('Confirm your PIN');
+  } else if(pinMode==='setup2'){
+    if(h!==pinHash1){ pinMode='setup1'; pinHash1=''; pinMsg("PINs didn't match — try again",'#f59e0b'); }
+    else { localStorage.setItem(PIN_KEY,h); unlockApp(); }
+  } else {
+    if(h===localStorage.getItem(PIN_KEY)){ pinTries=0; unlockApp(); }
+    else {
+      pinTries++;
+      if(pinTries>=3){
+        pinMsg('Too many attempts — wait 30s','#ef4444');
+        document.querySelectorAll('.pin-key').forEach(k=>k.disabled=true);
+        setTimeout(()=>{ pinTries=0; document.querySelectorAll('.pin-key').forEach(k=>k.disabled=false); pinMsg('Enter PIN to unlock'); },30000);
+      } else { pinMsg('Wrong PIN — try again','#f59e0b'); }
+    }
+  }
+}
+
+function unlockApp(){
+  const o=document.getElementById('pinOverlay');
+  o.style.transition='opacity .25s'; o.style.opacity='0';
+  setTimeout(()=>o.style.display='none',260);
+  load();
+}
+
+function initPin(){
+  const o=document.getElementById('pinOverlay'); o.style.display='flex'; o.style.opacity='1';
+  if(localStorage.getItem(PIN_KEY)){ pinMode='unlock'; pinMsg('Enter PIN to unlock'); }
+  else { pinMode='setup1'; pinMsg('Set a PIN to protect your app'); }
+}
+
 // ===== Google Drive sync =====
 const CLIENT_ID = '738127732310-3omla884e0b5qnd13cbuv2iqdac6id76.apps.googleusercontent.com';
 const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file';
@@ -278,11 +360,14 @@ function initGoogleAuth(){
     scope:DRIVE_SCOPES,
     callback:async(response)=>{
       if(response.error){
-        setDriveStatus("warn","&#x2601;&#xFE0F; Sign-in failed &mdash; tap to try again");
+        localStorage.removeItem('gd_autosign');
+        setDriveStatus("warn",'&#x2601;&#xFE0F; <span style="text-decoration:underline;font-weight:800">Sign in to Google Drive</span> to sync across devices');
+        document.getElementById("driveStatus").onclick=()=>tokenClient.requestAccessToken();
         return;
       }
       accessToken=response.access_token;
       driveFileId=null;
+      localStorage.setItem('gd_autosign','1');
       await driveCheckAndMaybeRestore();
     },
   });
@@ -290,7 +375,12 @@ function initGoogleAuth(){
     if(!accessToken) tokenClient.requestAccessToken();
     else driveSync(true);
   };
-  setDriveStatus("warn",'&#x2601;&#xFE0F; <span style="text-decoration:underline;font-weight:800">Sign in to Google Drive</span> to sync across devices');
+  if(localStorage.getItem('gd_autosign')){
+    setDriveStatus("syncing","&#x2601;&#xFE0F; Connecting to Google Drive&hellip;");
+    tokenClient.requestAccessToken({prompt:''});
+  } else {
+    setDriveStatus("warn",'&#x2601;&#xFE0F; <span style="text-decoration:underline;font-weight:800">Sign in to Google Drive</span> to sync across devices');
+  }
 }
 
 async function driveRequest(url, options){
@@ -1004,7 +1094,7 @@ document.getElementById('tabLog').onclick=()=>switchView('log');
 document.getElementById('tabStats').onclick=()=>switchView('stats');
 document.getElementById('demoBtn').onclick=()=>{ demoMode=!demoMode; renderStats(); };
 
-load();
+initPin();
 </script>
 </body>
 </html>

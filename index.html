@@ -312,7 +312,7 @@
       <button class="btn btn-main" id="copyBtn">Copy</button>
       <button class="btn btn-ghost" id="dlBtn">Download</button>
     </div>
-    <div class="row2"><button class="btn btn-ghost" id="driveSyncNowBtn">&#x2601;&#xFE0F; Sync to Google Drive now</button></div>
+    <div class="row2"><button class="btn btn-ghost" id="driveSyncNowBtn">&#x2601;&#xFE0F; Back up to Google Drive</button></div>
     <div id="driveStatusModal" class="muted" style="margin-top:8px;text-align:center"></div>
     <h3 style="margin-top:18px">Restore</h3>
     <p>Paste a full backup here to bring everything back &mdash; works even on a fresh device.</p>
@@ -431,27 +431,21 @@ function initGoogleAuth(){
     scope:DRIVE_SCOPES,
     callback:async(response)=>{
       if(response.error){
-        localStorage.removeItem('gd_autosign');
-        setDriveStatus("warn",'&#x2601;&#xFE0F; <span style="text-decoration:underline;font-weight:800">Sign in to Google Drive</span> to sync across devices');
+        setDriveStatus("warn",'&#x2601;&#xFE0F; <span style="text-decoration:underline;font-weight:800">Tap to back up or restore</span> using Google Drive');
         document.getElementById("driveStatus").onclick=()=>tokenClient.requestAccessToken();
         return;
       }
       accessToken=response.access_token;
       driveFileId=null;
-      localStorage.setItem('gd_autosign','1');
-      await driveCheckAndMaybeRestore();
+      const restored=await driveCheckAndMaybeRestore();
+      if(!restored) await driveSync(true);
     },
   });
   document.getElementById("driveStatus").onclick=()=>{
     if(!accessToken) tokenClient.requestAccessToken();
-    else driveSync(true);
+    else driveBackupNow();
   };
-  if(localStorage.getItem('gd_autosign')){
-    setDriveStatus("syncing","&#x2601;&#xFE0F; Connecting to Google Drive&hellip;");
-    tokenClient.requestAccessToken({prompt:''});
-  } else {
-    setDriveStatus("warn",'&#x2601;&#xFE0F; <span style="text-decoration:underline;font-weight:800">Sign in to Google Drive</span> to sync across devices');
-  }
+  setDriveStatus("warn",'&#x2601;&#xFE0F; <span style="text-decoration:underline;font-weight:800">Tap to back up or restore</span> using Google Drive');
 }
 
 async function driveRequest(url, options){
@@ -504,6 +498,11 @@ async function driveSync(manual){
   driveSyncing=false;
 }
 
+async function driveBackupNow(){
+  const restored=await driveCheckAndMaybeRestore();
+  if(!restored) await driveSync(true);
+}
+
 async function applyRestoredState(data,opts){
   opts=opts||{};
   state=data; if(!state.history) state.history=[];
@@ -531,18 +530,20 @@ async function driveCheckAndMaybeRestore(){
     if(localEmpty&&remoteTs){
       await loadFromDrive();
       setDriveStatus("ok","&#x2601;&#xFE0F; Restored from Google Drive · "+fmtTime(remoteTs));
+      driveCheckComplete=true; return true;
     } else if(remoteTs>localTs+5000){
       if(confirm("A newer backup was found on Google Drive ("+fmtTime(remoteTs)+"). Load it now? This replaces what's on this device.")){
         await loadFromDrive();
         setDriveStatus("ok","&#x2601;&#xFE0F; Restored from Google Drive · "+fmtTime(remoteTs));
+        driveCheckComplete=true; return true;
       } else { setDriveStatus("ok","&#x2601;&#xFE0F; Google Drive available · kept this device's data"); }
     } else {
-      setDriveStatus("ok","&#x2601;&#xFE0F; Google Drive up to date · "+fmtTime(remoteTs||localTs));
+      setDriveStatus("ok","&#x2601;&#xFE0F; Google Drive ready · "+fmtTime(remoteTs||localTs));
     }
   } catch(e){
     if(e.message!=="token_expired") setDriveStatus("warn","&#x26A0;&#xFE0F; Couldn't check Google Drive — tap to retry");
   }
-  driveCheckComplete = true;
+  driveCheckComplete=true; return false;
 }
 
 // simple grip illustrations
@@ -1362,7 +1363,6 @@ document.getElementById("saveBtn").onclick=()=>{
   if(added===0){ toast("Tick some sets first"); return; }
   save();render();
   toast(added+" sets saved ✓ — marked gold");
-  driveSync();
 };
 
 function buildCSV(){
@@ -1414,7 +1414,7 @@ document.getElementById("restoreBtn").onclick=async()=>{
   await applyRestoredState(data);
   document.getElementById("modal").classList.remove("show");
 };
-document.getElementById("driveSyncNowBtn").onclick=()=>driveSync(true);
+document.getElementById("driveSyncNowBtn").onclick=()=>{ if(!accessToken) tokenClient.requestAccessToken(); else driveBackupNow(); };
 ["modal","exPickerModal","gripPickerModal","routineManagerModal","routineOptionsModal"].forEach(id=>{
   const el=document.getElementById(id);
   if(el) el.onclick=e=>{ if(e.target===el) el.classList.remove("show"); };

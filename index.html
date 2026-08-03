@@ -1158,7 +1158,8 @@ function render(){
 
     const card=document.createElement("div"); card.className="ex";
     const head=document.createElement("div"); head.className="ex-head";
-    head.innerHTML=`${ex.icon&&EXICONS[ex.icon]?'<div class="exthumb">'+EXICONS[ex.icon]+'</div>':""}
+    const _ik=ex.icon||(MUSCLE_ICON_FALLBACK[ex.muscle]||"");
+    head.innerHTML=`${_ik&&EXICONS[_ik]?'<div class="exthumb">'+EXICONS[_ik]+'</div>':""}
       <div class="ex-title"><div class="ex-name"></div><div class="ex-muscle"></div><a class="howto" target="_blank" rel="noopener">▶ How to do this</a></div>
       <div class="ex-vol">${exVol?exVol+" kg":""}</div><div class="ex-del">✕</div>`;
     head.querySelector(".ex-name").textContent=ex.name;
@@ -1312,7 +1313,7 @@ function epRender(){
       const defaultSet=e.cardio
         ? (e.metric==="time"?{mins:30,done:false}:{mins:30,km:0,done:false})
         : {reps:8,kg:0,done:false};
-      curRoutine().exercises.push({name:e.name,muscle:e.muscle,cardio:e.cardio||false,metric:e.metric||"",sets:[defaultSet]});
+      curRoutine().exercises.push({name:e.name,muscle:e.muscle,cardio:e.cardio||false,metric:e.metric||"",icon:e.icon||"",sets:[defaultSet]});
       document.getElementById("exPickerModal").classList.remove("show");
       save();render();
     };

@@ -1158,7 +1158,8 @@ function render(){
 
     const card=document.createElement("div"); card.className="ex";
     const head=document.createElement("div"); head.className="ex-head";
-    const _ik=ex.icon||(MUSCLE_ICON_FALLBACK[ex.muscle]||"");
+    const _dbEx=EXERCISE_DB.find(e=>e.name===ex.name);
+    const _ik=ex.icon||(_dbEx&&_dbEx.icon)||(MUSCLE_ICON_FALLBACK[ex.muscle]||"");
     head.innerHTML=`${_ik&&EXICONS[_ik]?'<div class="exthumb">'+EXICONS[_ik]+'</div>':""}
       <div class="ex-title"><div class="ex-name"></div><div class="ex-muscle"></div><a class="howto" target="_blank" rel="noopener">▶ How to do this</a></div>
       <div class="ex-vol">${exVol?exVol+" kg":""}</div><div class="ex-del">✕</div>`;
